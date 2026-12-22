@@ -1,0 +1,690 @@
+import { useEffect, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import { toast } from 'sonner';
+import { TopBar } from '../../components/TopBar';
+import { API_ORIGIN, api, assetUrl } from '../../api/client';
+import { addDays, currentMonthParam, parseISODate, toISODate } from '../../api/dates';
+import {
+  HABIT_GRAPH_OPTIONS,
+  HABIT_GRAPH_STORAGE_KEY,
+  HabitBars,
+  HabitHeatmap,
+  HabitLine,
+  HabitRings,
+  readSavedHabitGraph,
+  type HabitChartKind,
+  type HabitStatsData,
+} from './HabitCharts';
+import { useDebounced } from '../../hooks/useDebounced';
+import { ReflectList, splitList, toStringArray, type ReflectItem } from '../reflect/ReflectList';
+import {
+  EMOJI_CHOICES,
+  MILESTONE_COLORS,
+  MilestoneRow,
+  colorById,
+} from '../milestones/MilestoneRow';
+import { useMilestones } from '../milestones/useMilestones';
+import { SectionTabs, usePersistedTab } from '../../components/SectionTabs';
+import { RichTextarea } from '../../components/RichTextarea';
+import { MonthCalendar } from './MonthCalendar';
+
+const MONTH_TABS = [
+  { id: 'calendar', icon: '📅', label: 'Calendar' },
+  { id: 'goals', icon: '🎯', label: 'Goals' },
+  { id: 'habits', icon: '✅', label: 'Habits' },
+  { id: 'reflect', icon: '🪞', label: 'Reflect' },
+  { id: 'library', icon: '📚', label: 'Library' },
+] as const;
+type MonthTab = (typeof MONTH_TABS)[number]['id'];
+
+type Habit = { id: string; name: string; type: 'CHECKBOX' | 'NUMERIC'; targetValue: number | null; unit: string | null; color: string | null };
+type HabitLog = { id: string; habitId: string; logDate: string; valueNumeric: number | null; isDone: boolean; note: string | null };
+type Book = { id: string; title: string; author: string; status: 'TO_READ' | 'READING' | 'DONE'; progressCurrent: number | null; progressTotal: number | null };
+type Asset = { id: string; fileName: string; captionMemory: string; capturedDate: string | null; monthRef: string | null };
+type WeeklyReview = { id: string; weekStart: string; focus: string; wins: string; lessons: string };
+type MonthlyReview = { id?: string; month: string; focus: string; wins: unknown; lessons: unknown };
+
+type HabitPatch = { valueNumeric?: number | null; isDone?: boolean };
+
+const modalMotion = {
+  initial: { opacity: 0, scale: 0.96, y: 12 },
+  animate: { opacity: 1, scale: 1, y: 0 },
+  exit: { opacity: 0, scale: 0.97, y: 8 },
+  transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] as const },
+};
+
+/* ------------------------------------------------ numeric habit day cell */
+
+/** Numeric habit cell: tick to count the day as done, or type a value if you want. */
+function MonthNumericCell({
+  label,
+  log,
+  target,
+  onToggle,
+  onValue,
+}: {
+  label: string;
+  log?: HabitLog;
+  target: number;
+  onToggle: () => void;
+  onValue: (value: number | null) => void;
+}) {
+  const [draft, setDraft] = useState(log?.valueNumeric != null ? String(log.valueNumeric) : '');
+
+  useEffect(() => {
+    setDraft(log?.valueNumeric != null ? String(log.valueNumeric) : '');
+  }, [log?.valueNumeric]);
+
+  const done = Boolean(log?.isDone);
+
+  const commit = () => {
+    if (draft === '') {
+      if (log?.valueNumeric != null) onValue(null);
+      return;
+    }
+    const value = Number(draft);
+    if (Number.isNaN(value) || value < 0) return;
+    if (value === log?.valueNumeric) return;
+    onValue(value);
+  };
+
+  return (
+    <div className="habit-cell-pair">
+      <button
+        type="button"
+        className={`habit-dot-check ${done ? 'done' : ''}`}
+        aria-label={done ? `${label}: mark as not done` : `${label}: mark as done`}
+        aria-pressed={done}
+        title={done ? 'Done — click to undo' : `Mark done (target ${target})`}
+        onClick={onToggle}
+      >
+        {done ? '✓' : ''}
+      </button>
+      <input
+        className="habit-cell-input"
+        type="number"
+        min={0}
+        value={draft}
+        placeholder="–"
+        aria-label={`${label} value (optional)`}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        }}
+      />
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------- month page */
+
+export function MonthPage() {
+  const { month: monthParam = 'current' } = useParams();
+  const month = monthParam === 'current' ? currentMonthParam() : monthParam;
+  const [tab, setTab] = usePersistedTab<MonthTab>('rr-month-tab', 'calendar');
+  const [y, m] = month.split('-').map(Number);
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const from = `${month}-01`;
+  const to = `${month}-${`${daysInMonth}`.padStart(2, '0')}`;
+  const weekFrom = toISODate(addDays(parseISODate(from), -6));
+  const qc = useQueryClient();
+
+  const { data: habits = [] } = useQuery<Habit[]>({ queryKey: ['habits'], queryFn: () => api.get('/habits') });
+  const { data: logs = [] } = useQuery<HabitLog[]>({
+    queryKey: ['habit-logs', from, to],
+    queryFn: () => api.get(`/habit-logs?from=${from}&to=${to}`),
+  });
+  const { data: books = [] } = useQuery<Book[]>({ queryKey: ['books'], queryFn: () => api.get('/books') });
+  const { data: assets = [] } = useQuery<Asset[]>({ queryKey: ['assets', month], queryFn: () => api.get(`/assets?month=${month}`) });
+  const { data: stats } = useQuery<HabitStatsData>({
+    queryKey: ['habit-stats', month],
+    queryFn: () => api.get(`/habits/stats?month=${month}`),
+  });
+  const [graph, setGraph] = useState<HabitChartKind>(readSavedHabitGraph);
+  const chooseGraph = (kind: HabitChartKind) => {
+    setGraph(kind);
+    try {
+      window.localStorage.setItem(HABIT_GRAPH_STORAGE_KEY, kind);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  /* ---------- weekly reviews feeding the monthly wins / lessons ---------- */
+  const { data: weeklyReviews = [] } = useQuery<WeeklyReview[]>({
+    queryKey: ['weekly-reviews', 'month', month],
+    queryFn: () => api.get(`/weekly-reviews?from=${weekFrom}&to=${to}`),
+  });
+  // Each week belongs to the month that holds most of its days (the month of its Thursday),
+  // so a Mon–Sun week that straddles a month boundary is listed once, in the right month.
+  const sortedWeekly = [...weeklyReviews]
+    .filter((w) => {
+      const thursday = toISODate(addDays(parseISODate(w.weekStart.slice(0, 10)), 3));
+      return thursday >= from && thursday <= to;
+    })
+    .sort((a, b) => a.weekStart.localeCompare(b.weekStart));
+  const weekWins: ReflectItem[] = sortedWeekly.flatMap((w) =>
+    splitList(w.wins).map((text, i) => ({ text, weekStart: w.weekStart.slice(0, 10), key: `${w.id}-win-${i}` })),
+  );
+  const weekLessons: ReflectItem[] = sortedWeekly.flatMap((w) =>
+    splitList(w.lessons).map((text, i) => ({ text, weekStart: w.weekStart.slice(0, 10), key: `${w.id}-lesson-${i}` })),
+  );
+
+  /* ---------- monthly focus + review (autosaved) ---------- */
+  const { data: monthlyReview } = useQuery<MonthlyReview | null>({
+    queryKey: ['monthly-review', month],
+    queryFn: () => api.get(`/monthly-reviews/${month}`),
+  });
+  const [focusDraft, setFocusDraft] = useState('');
+  const [myWins, setMyWins] = useState<string[]>([]);
+  const [myLessons, setMyLessons] = useState<string[]>([]);
+  const loadedMonth = useRef<string | null>(null);
+
+  useEffect(() => {
+    loadedMonth.current = null;
+    setFocusDraft('');
+    setMyWins([]);
+    setMyLessons([]);
+  }, [month]);
+
+  useEffect(() => {
+    if (monthlyReview === undefined || loadedMonth.current === month) return;
+    loadedMonth.current = month;
+    setFocusDraft(monthlyReview?.focus ?? '');
+    setMyWins(toStringArray(monthlyReview?.wins));
+    setMyLessons(toStringArray(monthlyReview?.lessons));
+  }, [month, monthlyReview]);
+
+  const saveMonthly = useMutation({
+    mutationFn: (payload: { focus?: string; wins?: string[]; lessons?: string[] }) =>
+      api.put(`/monthly-reviews/${month}`, payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['monthly-review', month] }),
+    onError: () => {
+      toast.error('Could not save monthly review');
+      loadedMonth.current = null;
+      qc.invalidateQueries({ queryKey: ['monthly-review', month] });
+    },
+  });
+  const saveFocus = useDebounced((focus: string) => saveMonthly.mutate({ focus }), 700);
+  const updateFocus = (value: string) => {
+    setFocusDraft(value);
+    saveFocus(value);
+  };
+
+  const changeWins = (next: string[]) => {
+    setMyWins(next);
+    saveMonthly.mutate({ wins: next });
+  };
+  const addWin = (text: string) => changeWins([...myWins, text]);
+  const removeWin = (index: number) => changeWins(myWins.filter((_, i) => i !== index));
+  const keepWin = (text: string) => {
+    if (!myWins.includes(text)) changeWins([...myWins, text]);
+  };
+
+  const changeLessons = (next: string[]) => {
+    setMyLessons(next);
+    saveMonthly.mutate({ lessons: next });
+  };
+  const addLesson = (text: string) => changeLessons([...myLessons, text]);
+  const removeLesson = (index: number) => changeLessons(myLessons.filter((_, i) => i !== index));
+  const keepLesson = (text: string) => {
+    if (!myLessons.includes(text)) changeLessons([...myLessons, text]);
+  };
+
+  /* ---------- monthly milestones (emoji, colours, priority order) ---------- */
+  const msKey = ['milestones', 'month', month] as const;
+  const {
+    milestones,
+    newMilestone,
+    setNewMilestone,
+    newColor,
+    setNewColor,
+    emojiOpen,
+    setEmojiOpen,
+    createMilestone,
+    addMilestone,
+    toggleMilestone,
+    progressMilestone,
+    renameMilestone,
+    recolorMilestone,
+    removeMilestone,
+    moveMilestone,
+    pickEmoji,
+    milestonesDone,
+  } = useMilestones({
+    queryKey: msKey,
+    listUrl: `/milestones?horizon=MONTH&periodDate=${from}`,
+    createBody: { horizon: 'MONTH', periodDate: from },
+  });
+
+  /* ---------- habits ---------- */
+  const logMutation = useMutation({
+    mutationFn: ({ habitId, date, patch }: { habitId: string; date: string; patch: HabitPatch }) =>
+      api.put(`/habits/${habitId}/logs/${date}`, patch),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['habit-logs'] });
+      qc.invalidateQueries({ queryKey: ['habit-stats'] });
+    },
+    onError: () => toast.error('Could not save habit log'),
+  });
+
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [memory, setMemory] = useState('');
+  const [capturedDate, setCapturedDate] = useState(from);
+
+  const [bookOpen, setBookOpen] = useState(false);
+  const [bookTitle, setBookTitle] = useState('');
+  const [bookAuthor, setBookAuthor] = useState('');
+
+  const logMap: Record<string, HabitLog> = {};
+  for (const l of logs) logMap[`${l.habitId}:${l.logDate?.slice(0, 10)}`] = l;
+
+  const upload = async () => {
+    if (!uploadFile) return;
+    const fd = new FormData();
+    fd.append('file', uploadFile);
+    fd.append('captionMemory', memory);
+    fd.append('capturedDate', capturedDate);
+    fd.append('monthRef', month);
+    try {
+      await fetch(`${API_ORIGIN}/assets/upload`, { method: 'POST', body: fd });
+      setUploadOpen(false);
+      setUploadFile(null);
+      setMemory('');
+      qc.invalidateQueries({ queryKey: ['assets'] });
+      toast.success('Photo memory saved 📸');
+    } catch {
+      toast.error('Upload failed');
+    }
+  };
+
+  const addBook = async () => {
+    if (!bookTitle.trim()) return;
+    try {
+      await api.post('/books', { title: bookTitle, author: bookAuthor });
+      setBookOpen(false);
+      setBookTitle('');
+      setBookAuthor('');
+      qc.invalidateQueries({ queryKey: ['books'] });
+      toast.success('Book added to your library 📚');
+    } catch {
+      toast.error('Could not add book');
+    }
+  };
+
+  const newColorSpec = colorById(newColor);
+
+  return (
+    <>
+      <TopBar title={`Month · ${month}`} />
+      <div className="content">
+        <div className="page-header">
+          <div>
+            <div className="page-kicker">🌙 Month horizon</div>
+            <h1 className="page-title">{month}</h1>
+            <p className="page-subtitle">Plan, reflect, track habits, keep your library, and collect photo memories.</p>
+          </div>
+          <div className="page-nav">
+            <Link className="btn" to="/month/current">🌙 This month</Link>
+          </div>
+        </div>
+
+        <SectionTabs tabs={MONTH_TABS} active={tab} onChange={setTab} ariaLabel="Month sections" />
+
+        <div className="stack">
+          {tab === 'calendar' && <MonthCalendar month={month} />}
+
+          {tab === 'goals' && (
+            <section className="panel">
+              <div className="panel-header">
+                <div>
+                  <h2 className="panel-title"><span className="emoji">🎯</span> Goals &amp; milestones</h2>
+                  <p className="panel-sub">Saved automatically · emojis welcome ✨</p>
+                </div>
+                <span className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{milestonesDone}/{milestones.length} done</span>
+              </div>
+
+              <div className="field">
+                <label>🧭 Monthly focus</label>
+                <RichTextarea
+                  singleLine
+                  value={focusDraft}
+                  onChange={updateFocus}
+                  placeholder="What are you focusing on this month?"
+                  ariaLabel="Monthly focus"
+                />
+              </div>
+
+              <div className="section-label">Milestones</div>
+              <div className="todo-add">
+                <input
+                  type="text"
+                  value={newMilestone}
+                  aria-label="New milestone"
+                  onChange={(e) => setNewMilestone(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') addMilestone();
+                  }}
+                  placeholder="Add a milestone… (emojis welcome 🏔️)"
+                />
+                <button
+                  type="button"
+                  className={`btn btn-small emoji-toggle ${emojiOpen ? 'open' : ''}`}
+                  aria-label="Pick an emoji"
+                  aria-expanded={emojiOpen}
+                  title="Pick an emoji"
+                  onClick={() => setEmojiOpen((v) => !v)}
+                >
+                  😊
+                </button>
+                <button
+                  className="btn btn-primary btn-small"
+                  onClick={addMilestone}
+                  disabled={!newMilestone.trim() || createMilestone.isPending}
+                >
+                  + Add
+                </button>
+              </div>
+              {emojiOpen && (
+                <div className="emoji-picker" role="group" aria-label="Pick an emoji">
+                  {EMOJI_CHOICES.map((emoji) => (
+                    <button key={emoji} type="button" className="emoji-choice" onClick={() => pickEmoji(emoji)}>
+                      {emoji}
+                    </button>
+                  ))}
+                  <span className="muted" style={{ fontSize: 11, alignSelf: 'center' }}>…or type any emoji in the title</span>
+                </div>
+              )}
+              <div className="color-pick-row">
+                <span className="muted" style={{ fontSize: 12 }}>Box colour</span>
+                {MILESTONE_COLORS.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`color-swatch ${newColor === c.id ? 'active' : ''}`}
+                    style={{ background: c.dot }}
+                    title={c.label}
+                    aria-label={`New milestone colour: ${c.label}`}
+                    aria-pressed={newColor === c.id}
+                    onClick={() => setNewColor(c.id)}
+                  />
+                ))}
+                <span className="color-preview" style={{ background: newColorSpec.bg }}>
+                  Preview
+                </span>
+              </div>
+
+              {milestones.length === 0 ? (
+                <div className="empty-note">🏔️ No milestones yet. Add what you want to achieve this month and give it a colour.</div>
+              ) : (
+                <div className="milestone-list">
+                  {milestones.map((ms, index) => (
+                    <MilestoneRow
+                      key={ms.id}
+                      milestone={ms}
+                      index={index}
+                      total={milestones.length}
+                      onToggle={() => toggleMilestone(ms)}
+                      onProgress={() => progressMilestone(ms)}
+                      onRename={(title) => renameMilestone(ms, title)}
+                      onColor={(color) => recolorMilestone(ms, color)}
+                      onMove={(direction) => moveMilestone(ms.id, direction)}
+                      onDelete={() => removeMilestone(ms)}
+                    />
+                  ))}
+                </div>
+              )}
+              <div className="muted" style={{ fontSize: 11.5, marginTop: 10 }}>
+                Use ▲ ▼ to move milestones up or down by priority · tap the colour dot on a box to recolour it.
+              </div>
+            </section>
+          )}
+
+          {tab === 'reflect' && (
+            <section className="panel">
+              <div className="panel-header">
+                <div>
+                  <h2 className="panel-title"><span className="emoji">🪞</span> Reflect</h2>
+                  <p className="panel-sub">Monthly review — weekly wins &amp; lessons appear here automatically.</p>
+                </div>
+              </div>
+              <div className="field">
+                <label>🏆 Highlights &amp; wins</label>
+                <ReflectList
+                  key={`${month}-wins`}
+                  placeholder="Add a win from this month…"
+                  items={myWins}
+                  weekItems={weekWins}
+                  onAdd={addWin}
+                  onRemove={removeWin}
+                  onKeep={keepWin}
+                  emptyText="🏆 No wins yet — they’ll show up here from your weekly reviews, or add one now."
+                />
+              </div>
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label>💡 Lessons</label>
+                <ReflectList
+                  key={`${month}-lessons`}
+                  placeholder="Add a lesson from this month…"
+                  items={myLessons}
+                  weekItems={weekLessons}
+                  onAdd={addLesson}
+                  onRemove={removeLesson}
+                  onKeep={keepLesson}
+                  emptyText="💡 No lessons yet — weekly lessons flow in here, or add your own."
+                />
+              </div>
+            </section>
+          )}
+
+          {tab === 'habits' && (
+          <>
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <h2 className="panel-title"><span className="emoji">✅</span> Habit tracker</h2>
+                <p className="panel-sub">
+                  Tap the circle to check a habit off. If you did 8,000 of 10,000 steps and that’s enough, type 8,000 and check it — your number stays as logged. Shared with the Day page.
+                </p>
+              </div>
+              <div className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{habits.length} habits · {daysInMonth} days</div>
+            </div>
+            <div style={{ overflowX: 'auto' }}>
+              <table className="habit-table">
+                <thead>
+                  <tr>
+                    <th style={{ textAlign: 'left', padding: '8px 10px', position: 'sticky', left: 0, background: '#fff' }}>Habit</th>
+                    {Array.from({ length: daysInMonth }, (_, i) => <th key={i} style={{ padding: '6px 4px', minWidth: 34 }}>{i + 1}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {habits.map((h) => (
+                    <tr key={h.id}>
+                      <td style={{ padding: '8px 10px', position: 'sticky', left: 0, background: '#fff' }}>
+                        <div style={{ fontWeight: 600 }}>{h.name}</div>
+                        <div className="muted" style={{ fontSize: 11 }}>{h.type === 'NUMERIC' ? `target ${h.targetValue ?? '—'} ${h.unit ?? ''}` : 'checkbox'}</div>
+                      </td>
+                      {Array.from({ length: daysInMonth }, (_, i) => {
+                        const day = `${month}-${`${i + 1}`.padStart(2, '0')}`;
+                        const log = logMap[`${h.id}:${day}`];
+                        const target = h.targetValue ?? 0;
+                        return (
+                          <td key={day} style={{ textAlign: 'center', padding: '4px 2px' }}>
+                            {h.type === 'CHECKBOX' ? (
+                              <button
+                                type="button"
+                                className={`habit-dot-check ${log?.isDone ? 'done' : ''}`}
+                                aria-label={`${h.name} on ${day}: ${log?.isDone ? 'done' : 'not done'}`}
+                                aria-pressed={Boolean(log?.isDone)}
+                                onClick={() => logMutation.mutate({ habitId: h.id, date: day, patch: { isDone: !log?.isDone } })}
+                              >
+                                {log?.isDone ? '✓' : ''}
+                              </button>
+                            ) : (
+                              <MonthNumericCell
+                                label={`${h.name} on ${day}`}
+                                log={log}
+                                target={target}
+                                onToggle={() => logMutation.mutate({ habitId: h.id, date: day, patch: { isDone: !log?.isDone } })}
+                                onValue={(value) =>
+                                  logMutation.mutate({
+                                    habitId: h.id,
+                                    date: day,
+                                    // Hitting the target ticks the habit; a lower number never unticks one you checked.
+                                    patch: { valueNumeric: value, ...(value != null && value >= target ? { isDone: true } : {}) },
+                                  })
+                                }
+                              />
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                  {habits.length === 0 && <tr><td colSpan={daysInMonth + 1} className="muted" style={{ padding: 16 }}>No habits yet. The default presets are seeded with the database seed.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <h2 className="panel-title"><span className="emoji">📈</span> Habit progress</h2>
+                <p className="panel-sub">Pick the graph you like — progress bars, circles, a line graph or a daily heatmap.</p>
+              </div>
+              <div className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{stats ? `${Math.round((stats.overallCompletionRate || 0) * 100)}% overall` : '—'}</div>
+            </div>
+
+            <div className="chart-tabs" role="tablist" aria-label="Habit progress graph type">
+              {HABIT_GRAPH_OPTIONS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={graph === option.id}
+                  aria-controls="habit-graph-panel"
+                  className={`chart-tab ${graph === option.id ? 'active' : ''}`}
+                  onClick={() => chooseGraph(option.id)}
+                >
+                  <span aria-hidden="true">{option.icon}</span> {option.label}
+                </button>
+              ))}
+            </div>
+
+            <div id="habit-graph-panel" role="tabpanel" aria-label={`Habit progress: ${HABIT_GRAPH_OPTIONS.find((o) => o.id === graph)?.label ?? ''} graph`}>
+              {!stats || stats.habits.length === 0 ? (
+                <div className="empty-note">📈 No habit data for this month yet. Tick a habit in the tracker above and your graphs will appear here.</div>
+              ) : (
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={`${month}-${graph}`}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    {graph === 'bars' && <HabitBars stats={stats} />}
+                    {graph === 'rings' && <HabitRings stats={stats} />}
+                    {graph === 'line' && <HabitLine stats={stats} />}
+                    {graph === 'heatmap' && <HabitHeatmap stats={stats} />}
+                  </motion.div>
+                </AnimatePresence>
+              )}
+            </div>
+          </section>
+          </>
+          )}
+
+          {tab === 'library' && (
+          <div className="grid-2">
+            <section className="panel">
+              <div className="panel-header">
+                <div>
+                  <h2 className="panel-title"><span className="emoji">📚</span> Books / Library</h2>
+                  <p className="panel-sub">To Read · Reading · Done</p>
+                </div>
+                <button className="btn" onClick={() => setBookOpen(true)}>+ Add book</button>
+              </div>
+              <div className="stack" style={{ gap: 0 }}>
+                {books.map((b) => (
+                  <div key={b.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0' }}>
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{b.title}</div>
+                      <div className="muted" style={{ fontSize: 12 }}>{b.author || '—'}</div>
+                    </div>
+                    <select
+                      value={b.status}
+                      onChange={async (e) => { await api.patch(`/books/${b.id}`, { status: e.target.value }); qc.invalidateQueries({ queryKey: ['books'] }); }}
+                      style={{ padding: 6, borderRadius: 8, border: 0, background: 'var(--bg-softer)' }}
+                    >
+                      <option value="TO_READ">To Read</option><option value="READING">Reading</option><option value="DONE">Done</option>
+                    </select>
+                  </div>
+                ))}
+                {books.length === 0 && <div className="empty-note">📖 No books yet. Add the first one!</div>}
+              </div>
+            </section>
+
+            <section className="panel">
+              <div className="panel-header">
+                <div>
+                  <h2 className="panel-title"><span className="emoji">📸</span> Photo memories</h2>
+                  <p className="panel-sub">Upload a photo, then write the memory behind it.</p>
+                </div>
+                <button className="btn" onClick={() => setUploadOpen(true)}>+ Upload</button>
+              </div>
+              <div className="grid-3">
+                {assets.map((a) => (
+                  <div key={a.id} style={{ borderRadius: 12, overflow: 'hidden', background: 'var(--bg-softer)' }}>
+                    <img src={assetUrl(a.fileName)} alt="" style={{ width: '100%', height: 120, objectFit: 'cover', display: 'block' }} />
+                    <div style={{ padding: 10, fontSize: 12 }} className="muted">{a.captionMemory || 'No memory added'}</div>
+                  </div>
+                ))}
+                {assets.length === 0 && <div className="empty-note" style={{ gridColumn: '1 / -1' }}>🖼️ No photos for this month yet.</div>}
+              </div>
+            </section>
+          </div>
+          )}
+        </div>
+
+        <AnimatePresence>
+          {uploadOpen && (
+            <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setUploadOpen(false)}>
+              <motion.div className="modal" {...modalMotion} onClick={(e) => e.stopPropagation()}>
+                <h2 style={{ marginTop: 0 }}>📸 Upload a memory</h2>
+                <div className="field"><label>Photo</label><input type="file" accept="image/*" onChange={(e) => setUploadFile(e.target.files?.[0] || null)} /></div>
+                <div className="field"><label>Date</label><input type="date" value={capturedDate} onChange={(e) => setCapturedDate(e.target.value)} /></div>
+                <div className="field"><label>Memory behind this photo (optional)</label><RichTextarea value={memory} onChange={setMemory} placeholder="What were you feeling? What happened?" ariaLabel="Memory behind this photo" /></div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  <button className="btn" onClick={() => setUploadOpen(false)}>Cancel</button>
+                  <button className="btn btn-primary" onClick={upload} disabled={!uploadFile}>Save memory</button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {bookOpen && (
+            <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setBookOpen(false)}>
+              <motion.div className="modal" {...modalMotion} onClick={(e) => e.stopPropagation()}>
+                <h2 style={{ marginTop: 0 }}>📚 Add a book</h2>
+                <div className="field"><label>Title</label><input type="text" value={bookTitle} onChange={(e) => setBookTitle(e.target.value)} /></div>
+                <div className="field"><label>Author</label><input type="text" value={bookAuthor} onChange={(e) => setBookAuthor(e.target.value)} /></div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  <button className="btn" onClick={() => setBookOpen(false)}>Cancel</button>
+                  <button className="btn btn-primary" onClick={addBook} disabled={!bookTitle.trim()}>Add book</button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </>
+  );
+}

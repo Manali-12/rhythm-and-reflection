@@ -1,0 +1,101 @@
+# Rhythm & Reflection
+
+Guided planning + journaling across Day, Week, Month, Year, and Lifetime horizons.
+
+## Folders
+
+- `client/` — React + TypeScript + Vite PWA
+- `server/` — NestJS API + Prisma + PostgreSQL
+- `web-app/` — earlier prototype (kept untouched)
+- `docker-compose.yml` — local PostgreSQL
+
+## Local setup
+
+### 1. Database
+
+```bash
+docker compose up -d
+```
+
+If Docker is unavailable, run PostgreSQL 16 locally with database `rhythm_reflection`, user/password `postgres`/`postgres`, port `5432`.
+
+### 2. Server
+
+```bash
+cd server
+npm install
+npm run prisma:generate
+npx prisma migrate deploy
+npm run prisma:seed
+npm run start:dev
+```
+
+Server runs at `http://localhost:4000/api/v1`. Health: `GET /health`.
+
+### 3. Client
+
+```bash
+cd client
+npm install
+npm run dev
+```
+
+Client runs at `http://localhost:5173` (Vite picks the next free port, e.g. `5174`, if 5173 is busy — `CORS_ORIGIN` in `server/.env` allows both by default). PWA manifest and service worker are in `public/`.
+
+## Implemented so far
+
+- Responsive app shell + collapsible sidebar/drawer, PWA install metadata.
+- **Day page**
+  - Priorities & to-dos: add, rename, delete, **drag to reorder by priority** (persisted). Each to-do has three states: unchecked = incomplete, **◐ In progress** pill, and a checked circle = complete. To-dos planned from the Week page show a 📌 marker.
+  - **Carry-over**: unfinished to-dos (including in-progress ones) from earlier days appear in a banner on today with "Add to today" / "Add all to today" / "Drop".
+  - **Time stamps** — a 24-hour timeline (grouped into Night / Morning / Afternoon / Evening) with two tabs: 🗓️ Planning and ✅ What I actually did. Type in any hour, pick a colour with the dot swatches (🟢 Productive, 🔵 Rest, 🟡 Neutral, 🔴 Wasted), and tap ✓ on a planned hour to move it to Actual (↩ moves it back). A “Show all 24 hours” switch toggles between the full day and only the filled hours (remembered in the browser).
+  - Habits for today: tick the circle to mark any habit done — no typing needed. Numeric habits accept an optional value; ticking one fills in its target only when nothing is logged yet. If you did 8,000 of 10,000 steps and that's enough, tick it (or type 8,000) and the number stays 8,000 while the habit counts as done.
+  - **📸 Photo of the day**: add one photo with an emoji, a caption and how it made you feel (auto-downscaled to a compact JPEG, saved with the day's entry). Swap it (🔄) or remove it (🗑) any time — photos ride along in your Google Drive backup.
+  - Reflect: mood, memory, learned — saved to `daily_entries` (debounced autosave, shared with Week).
+- **Week page**
+  - **Weekly goals**: add, rename, delete, mark done or in progress, and **drag to reorder by priority** (persisted via `goals` with `horizon = WEEK`).
+  - **Weekly focus + reflection**: focus, wins & highlights, lessons — saved per week (`weekly_reviews`, debounced autosave).
+  - **📌 Set daily priorities** button opens a section listing all 7 days with an input for each day's top priority. Saving creates a pinned to-do on that day automatically (top of the Day page list), and editing/clearing the input updates or removes it.
+  - **7-day overview**: memory + learned edit the same daily records as Day (two-way reflection).
+- **Month page**
+  - **Habit tracker grid**: tap circles to check a habit off; values are optional. For numeric habits you can log the real number (e.g. 8,000 of 10,000 steps) and tick the circle yourself — a number below the target never unticks a habit you checked. Hitting/exceeding the target when typing still ticks it automatically, and clearing the field removes the logged value. Shared with Day.
+  - **🎯 Goals & milestones**: monthly focus plus a milestone list. Add milestones with emojis (type/paste any emoji or use the 😊 quick-picker), give each box a colour from 8 pastel swatches (recolour any box from its colour dot), check them off or mark **◐ In progress**, delete, and **move them up/down with ▲ ▼** to set priority order (persisted via `milestones` with `horizon = MONTH`).
+  - **🪞 Reflect**: wins & lessons autosave (`monthly_reviews`). **Weekly wins and lessons from the weeks belonging to that month appear in the monthly lists automatically** (tagged with their week, one item per line); any of them can be kept with ＋ in your own monthly list, and you can add/remove your own wins and lessons.
+  - **📈 Habit progress**: choose the graph you like — 📊 Progress bars, 🍩 Circles (one animated ring per habit plus an overall ring), 📈 Line graph (running total of days checked, one coloured line per habit) or 🗓️ Heatmap (every day of the month shaded by how many habits you checked). The choice is remembered per browser.
+  - Books/library, manual photo upload + memory modal.
+- Year + Lifetime templates (UI scaffolding).
+- **🎛️ Daily widgets (Home)**: a row of click-to-increment cards under the hero — 💧 **Water** (a glass that fills as you log glasses, goal 8), 🚶 **Steps** (a 10-bar path where each bar is 1K — tap a bar to jump to that mark; 10 bars = 10,000, and going past 10K keeps the widget at 10 bars with a “+2000 over” badge), 📚 **Study** (a ring filling toward 2h, +30 min per tap), 💊 **Medicines** (three capsule toggles for daily doses), 🧹 **Chores** (five tiles you knock out one by one) and 📝 **Job applications** (a 10-bar path, one bar per application, goal 10). A **⚙️ card at the end of the row lets you choose which widgets you actually track** — untick the rest and they disappear (your choice is remembered). Every value saves instantly and is included in Drive backups.
+- **✨ Quote/joke of the day + favorites**: the hero card shows one quote or joke per day (alternating days) — it's fetched **at most once a day** and remembered in your account, so reopening the app never re-downloads it. Tap **⭐** to keep one and **✨ Saved (N)** to browse everything you've kept (remove any with 🗑) — favorites are saved to your account and included in Drive backups.
+- **📊 Insights page**: three tabs — 📈 **Habits** (30-day completion, current/best streaks, a year-long heatmap you can filter per habit, 12-month trend), 🏔️ **Milestones** (status donut, created-vs-completed over time, per-horizon progress bars, recent movement) and 🎨 **Moods** (your days as colours: a 90-day mood river, a clickable mood calendar, shade distribution and mood-by-weekday patterns). Pairs with the new **mood picker** on the Day page — six colours (🌞 sunny, 😌 calm, 😖 tense, 😔 low, 🌙 reflective, 🌫️ foggy) plus an optional note.
+- **📷 Gallery page**: browse your **photos of the day month by month** — ‹ › to move between months, each photo shown as a card with its emoji, date and caption. Tap one for a bigger view with the caption, how it made you feel, and a link straight to that day's page. Only days with a photo appear; empty months say so.
+- **🖼️ Vision board** (Lifetime page → Vision board tab): your six life areas as visual cards — pick an emoji, a colour and a **target year** for each, and write the long-term intention. The 🧭 Plan tab shows the same intentions as simple text fields, and everything **autosaves to your account** (included in Drive backups) — nothing is lost on refresh any more.
+- **🖼️ Six theme moods, each with its own background picture**: Cream 🥛, Dawn 🌅, Ocean 🌊, Forest 🌲, Lavender 💜 and Rose 🌹 — every theme changes the whole site's colours **and** shows its own soft illustration behind everything (a soft gradient stays underneath as the fallback). Pick one in Settings → Appearance.
+- **👤 Google sign-in, your own data**: everyone signs in with their own Google account (Settings shows the account + sign-out). Each account gets its **own workspace** — tasks, habits, reviews and settings are fully isolated per user — and the **first account to sign in adopts the existing data**. The app verifies Google ID tokens server-side and issues its own 30-day session; a local **dev login** is available as a fallback while no OAuth client ID is configured (the in-app guide shows how).
+- **☁️ Google Drive auto-backup**: sign in with Google once (Settings → Google Drive) and your data saves **automatically** into a “Rhythm & Reflection” folder in your own Drive; restore any time from the confirmation modal (shows counts, downloads a safety copy first). Uses the minimal `drive.file` scope — the app only ever sees files it creates. Requires a free `VITE_GOOGLE_CLIENT_ID` (the in-app panel shows the 5-step setup guide until then). Photos are not uploaded; a manual JSON export is still available.
+- Habit presets seeded: 10k steps, 5L water, 2hrs study, 10 job applications.
+
+## API (v1)
+
+- `GET /health`
+- `GET|PUT /daily-entries/:date`, `GET /daily-entries?from=&to=`, `PUT /daily-entries/:date/counters` (atomic merge of widget counters)
+- `GET|POST /tasks`, `GET /tasks/day/:date`, `PATCH /tasks/reorder`, `POST /tasks/carry-over`, `GET /tasks/priorities?from=&to=`, `PUT /tasks/priority`, `PATCH|DELETE /tasks/:id`
+- `GET|POST /goals`, `PATCH /goals/reorder`, `PATCH|DELETE /goals/:id`
+- `GET /weekly-reviews?from=&to=`, `GET|PUT /weekly-reviews/:weekStart`
+- `GET|PUT /monthly-reviews/:month`
+- `GET|POST /milestones`, `PATCH /milestones/reorder`, `PATCH|DELETE /milestones/:id`
+- `GET /time-blocks?date=`, `POST /time-blocks`, `PATCH|DELETE /time-blocks/:id`
+- `GET|POST /habits`, `PATCH|DELETE /habits/:id`, `GET /habit-logs?from=&to=`, `PUT /habits/:habitId/logs/:date`, `GET /habits/stats?month=YYYY-MM`
+- `GET|POST /books`, `PATCH|DELETE /books/:id`
+- `GET /assets?month=YYYY-MM`, `POST /assets/upload`, `PATCH|DELETE /assets/:id`
+- `POST /auth/login`, `GET /auth/me` — Google sign-in (server-verified ID token → 30-day session JWT); every other endpoint requires `Authorization: Bearer <token>` and is scoped to the signed-in user's workspace.
+- `GET /backup/export`, `POST /backup/import` (full transactional restore — powers Google Drive fetch)
+
+## Notes
+
+- Multi-user by design: each Google account gets its own workspace (the first sign-in adopts the seeded `default-workspace`).
+- The client calls the API on the same hostname it was opened from (`:4000`), and the server accepts localhost / 127.0.0.1 / LAN origins, so `http://localhost:5174`, `http://127.0.0.1:5174` and phone access on the same Wi-Fi all work.
+- The PWA service worker is registered in production builds only (network-first); in dev any old registration/cache is removed automatically so stale shells never hide fresh code.
+- Images upload to `server/uploads` and are served at `/uploads/<filename>`.
+- Backup JSON excludes uploaded image files.
+- Numeric habit check-off rule: `PUT /habits/:habitId/logs/:date` with `{ isDone: true }` and no `valueNumeric` fills the target only when no value is logged; `valueNumeric` edits never change `isDone` unless a value at/above target is sent by the client; `valueNumeric: null` clears the logged value.
+- Weekly reviews feed the monthly Reflect lists by the month that owns most of the week (the month containing the week's Thursday), so each week appears in exactly one month.
