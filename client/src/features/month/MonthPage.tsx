@@ -28,6 +28,8 @@ import {
 import { useMilestones } from '../milestones/useMilestones';
 import { SectionTabs, usePersistedTab } from '../../components/SectionTabs';
 import { RichTextarea } from '../../components/RichTextarea';
+import { HabitFormModal } from '../habits/HabitForm';
+import { LibraryTab } from './LibraryTab';
 import { MonthCalendar } from './MonthCalendar';
 
 const MONTH_TABS = [
@@ -267,9 +269,14 @@ export function MonthPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['habit-logs'] });
       qc.invalidateQueries({ queryKey: ['habit-stats'] });
+      // 🔗 the server mirrors linked habit logs into the dashboard counters
+      qc.invalidateQueries({ queryKey: ['daily-counters'] });
     },
     onError: () => toast.error('Could not save habit log'),
   });
+
+  // ➕/✏️ habit create + edit modal (undefined = closed, null = new)
+  const [habitForm, setHabitForm] = useState<Habit | null | undefined>(undefined);
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -491,7 +498,10 @@ export function MonthPage() {
                   Tap the circle to check a habit off. If you did 8,000 of 10,000 steps and that’s enough, type 8,000 and check it — your number stays as logged. Shared with the Day page.
                 </p>
               </div>
-              <div className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{habits.length} habits · {daysInMonth} days</div>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', whiteSpace: 'nowrap' }}>
+                <span className="muted" style={{ fontSize: 12 }}>{habits.length} habits · {daysInMonth} days</span>
+                <button type="button" className="btn" onClick={() => setHabitForm(null)}>+ Add habit</button>
+              </div>
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table className="habit-table">
@@ -505,7 +515,18 @@ export function MonthPage() {
                   {habits.map((h) => (
                     <tr key={h.id}>
                       <td style={{ padding: '8px 10px', position: 'sticky', left: 0, background: '#fff' }}>
-                        <div style={{ fontWeight: 600 }}>{h.name}</div>
+                        <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+                          {h.name}
+                          <button
+                            type="button"
+                            className="btn"
+                            style={{ padding: '1px 7px', fontSize: 11, lineHeight: 1.6 }}
+                            aria-label={`Edit ${h.name}`}
+                            onClick={() => setHabitForm(h)}
+                          >
+                            ✏️
+                          </button>
+                        </div>
                         <div className="muted" style={{ fontSize: 11 }}>{h.type === 'NUMERIC' ? `target ${h.targetValue ?? '—'} ${h.unit ?? ''}` : 'checkbox'}</div>
                       </td>
                       {Array.from({ length: daysInMonth }, (_, i) => {
@@ -545,7 +566,7 @@ export function MonthPage() {
                       })}
                     </tr>
                   ))}
-                  {habits.length === 0 && <tr><td colSpan={daysInMonth + 1} className="muted" style={{ padding: 16 }}>No habits yet. The default presets are seeded with the database seed.</td></tr>}
+                  {habits.length === 0 && <tr><td colSpan={daysInMonth + 1} className="muted" style={{ padding: 16 }}>No habits yet — press “+ Add habit” above to create your first one.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -601,54 +622,57 @@ export function MonthPage() {
           )}
 
           {tab === 'library' && (
-          <div className="grid-2">
-            <section className="panel">
-              <div className="panel-header">
-                <div>
-                  <h2 className="panel-title"><span className="emoji">📚</span> Books / Library</h2>
-                  <p className="panel-sub">To Read · Reading · Done</p>
-                </div>
-                <button className="btn" onClick={() => setBookOpen(true)}>+ Add book</button>
-              </div>
-              <div className="stack" style={{ gap: 0 }}>
-                {books.map((b) => (
-                  <div key={b.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0' }}>
+            <LibraryTab
+              books={
+                <section className="panel">
+                  <div className="panel-header">
                     <div>
-                      <div style={{ fontWeight: 600 }}>{b.title}</div>
-                      <div className="muted" style={{ fontSize: 12 }}>{b.author || '—'}</div>
+                      <h2 className="panel-title"><span className="emoji">📚</span> Books / Library</h2>
+                      <p className="panel-sub">To Read · Reading · Done</p>
                     </div>
-                    <select
-                      value={b.status}
-                      onChange={async (e) => { await api.patch(`/books/${b.id}`, { status: e.target.value }); qc.invalidateQueries({ queryKey: ['books'] }); }}
-                      style={{ padding: 6, borderRadius: 8, border: 0, background: 'var(--bg-softer)' }}
-                    >
-                      <option value="TO_READ">To Read</option><option value="READING">Reading</option><option value="DONE">Done</option>
-                    </select>
+                    <button className="btn" onClick={() => setBookOpen(true)}>+ Add book</button>
                   </div>
-                ))}
-                {books.length === 0 && <div className="empty-note">📖 No books yet. Add the first one!</div>}
-              </div>
-            </section>
-
-            <section className="panel">
-              <div className="panel-header">
-                <div>
-                  <h2 className="panel-title"><span className="emoji">📸</span> Photo memories</h2>
-                  <p className="panel-sub">Upload a photo, then write the memory behind it.</p>
-                </div>
-                <button className="btn" onClick={() => setUploadOpen(true)}>+ Upload</button>
-              </div>
-              <div className="grid-3">
-                {assets.map((a) => (
-                  <div key={a.id} style={{ borderRadius: 12, overflow: 'hidden', background: 'var(--bg-softer)' }}>
-                    <img src={assetUrl(a.fileName)} alt="" style={{ width: '100%', height: 120, objectFit: 'cover', display: 'block' }} />
-                    <div style={{ padding: 10, fontSize: 12 }} className="muted">{a.captionMemory || 'No memory added'}</div>
+                  <div className="stack" style={{ gap: 0 }}>
+                    {books.map((b) => (
+                      <div key={b.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0' }}>
+                        <div>
+                          <div style={{ fontWeight: 600 }}>{b.title}</div>
+                          <div className="muted" style={{ fontSize: 12 }}>{b.author || '—'}</div>
+                        </div>
+                        <select
+                          value={b.status}
+                          onChange={async (e) => { await api.patch(`/books/${b.id}`, { status: e.target.value }); qc.invalidateQueries({ queryKey: ['books'] }); }}
+                          style={{ padding: 6, borderRadius: 8, border: 0, background: 'var(--bg-softer)' }}
+                        >
+                          <option value="TO_READ">To Read</option><option value="READING">Reading</option><option value="DONE">Done</option>
+                        </select>
+                      </div>
+                    ))}
+                    {books.length === 0 && <div className="empty-note">📖 No books yet. Add the first one!</div>}
                   </div>
-                ))}
-                {assets.length === 0 && <div className="empty-note" style={{ gridColumn: '1 / -1' }}>🖼️ No photos for this month yet.</div>}
-              </div>
-            </section>
-          </div>
+                </section>
+              }
+              photos={
+                <section className="panel">
+                  <div className="panel-header">
+                    <div>
+                      <h2 className="panel-title"><span className="emoji">📸</span> Photo memories</h2>
+                      <p className="panel-sub">Upload a photo, then write the memory behind it.</p>
+                    </div>
+                    <button className="btn" onClick={() => setUploadOpen(true)}>+ Upload</button>
+                  </div>
+                  <div className="grid-3">
+                    {assets.map((a) => (
+                      <div key={a.id} style={{ borderRadius: 12, overflow: 'hidden', background: 'var(--bg-softer)' }}>
+                        <img src={assetUrl(a.fileName)} alt="" style={{ width: '100%', height: 120, objectFit: 'cover', display: 'block' }} />
+                        <div style={{ padding: 10, fontSize: 12 }} className="muted">{a.captionMemory || 'No memory added'}</div>
+                      </div>
+                    ))}
+                    {assets.length === 0 && <div className="empty-note" style={{ gridColumn: '1 / -1' }}>🖼️ No photos for this month yet.</div>}
+                  </div>
+                </section>
+              }
+            />
           )}
         </div>
 
@@ -684,6 +708,8 @@ export function MonthPage() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {habitForm !== undefined && <HabitFormModal habit={habitForm} onClose={() => setHabitForm(undefined)} />}
       </div>
     </>
   );

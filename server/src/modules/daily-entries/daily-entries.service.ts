@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 import { workspaceId } from '../../database/workspace-context.js';
+import { syncCountersToHabits } from '../habits/widget-sync.js';
 import { UpsertDailyEntryDto } from './dto.js';
 
 @Injectable()
@@ -77,6 +78,8 @@ export class DailyEntriesService {
           "updated_at" = NOW()
       WHERE "workspace_id" = ${ws} AND "entry_date" = ${date}::date
     `;
+    // 🔗 widget → linked habit logs (same number, unit-converted for study)
+    await syncCountersToHabits(this.prisma, ws, date, clean);
     return this.getByDate(date);
   }
 

@@ -18,6 +18,7 @@ import { MonthlyReviewsModule } from './modules/monthly-reviews/monthly-reviews.
 import { YearlyReviewsModule } from './modules/yearly-reviews/yearly-reviews.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
 import { MilestonesModule } from './modules/milestones/milestones.module.js';
+import { LibrariesModule } from './modules/libraries/libraries.module.js';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { MilestonesModule } from './modules/milestones/milestones.module.js';
     YearlyReviewsModule,
     SettingsModule,
     MilestonesModule,
+    LibrariesModule,
   ],
 })
 export class AppModule {}

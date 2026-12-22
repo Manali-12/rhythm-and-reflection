@@ -9,6 +9,7 @@ import { SectionTabs, usePersistedTab } from '../../components/SectionTabs';
 import { API_ORIGIN, api } from '../../api/client';
 import { addDays, formatHumanDate, parseISODate, toISODate } from '../../api/dates';
 import { MOODS } from '../../lib/moods';
+import { compressPhoto } from '../../lib/image';
 
 /* ------------------------------------------------------------------ types */
 
@@ -24,19 +25,6 @@ type DailyEntry = {
   photoFeeling?: string | null;
 };
 
-/** 📸 Downscale to ~1600px JPEG so a photo of the day stays small in the row + Drive backup. */
-async function compressPhoto(file: File, max = 1600, quality = 0.82): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('canvas unavailable');
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close?.();
-  return canvas.toDataURL('image/jpeg', quality);
-}
 type TaskStatus = 'PLANNED' | 'PENDING' | 'DONE' | 'DROPPED';
 type Task = { id: string; title: string; status: TaskStatus; periodStart: string; dueDate: string | null; notes: string; isPriority: boolean; sortOrder: number };
 type TaskDay = { date: string; tasks: Task[]; carryOver: Task[] };

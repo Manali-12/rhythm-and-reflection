@@ -1267,3 +1267,63 @@ input, textarea, select { font: inherit; color: inherit; }
 @media (max-width: 640px) {
   .vb-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- 📷 Vision board photo collages (2×2 per card) ---------- */
+.vb-collage {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+}
+.vb-shot {
+  position: relative; border: 0; padding: 0; margin: 0; cursor: pointer;
+  aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden;
+  background: var(--bg-panel); transition: transform .15s ease, box-shadow .15s ease;
+}
+.vb-shot:hover { transform: scale(1.02); box-shadow: var(--shadow); }
+.vb-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vb-shot-add {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  color: var(--muted); border: 1.5px dashed var(--line); background: transparent;
+  font-size: 20px; line-height: 1;
+}
+.vb-shot-add small { font-size: 11px; font-weight: 700; }
+.vb-shot-add:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+
+/* ---------- 📚 Library tab (Month → Library) ---------- */
+.lib-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lib-chip {
+  border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 700;
+  background: var(--bg-softer); color: var(--muted);
+  padding: 8px 14px; border-radius: 999px;
+  transition: background .15s ease, color .15s ease, transform .15s ease;
+}
+.lib-chip:hover { transform: translateY(-1px); color: var(--ink); }
+.lib-chip.on { background: var(--accent); color: #fff; }
+.lib-chip-new { background: transparent; border: 1.5px dashed var(--line); color: var(--muted); }
+.lib-chip-new:hover { border-color: var(--accent); color: var(--accent); }
+
+.lib-entry {
+  border: 0; padding: 0; margin: 0; text-align: left; cursor: pointer; font: inherit;
+  background: var(--bg-softer); border-radius: 14px; overflow: hidden;
+  display: flex; flex-direction: column;
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+.lib-entry:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.lib-entry-photo { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--bg-panel); }
+.lib-entry-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lib-entry-title { font-weight: 750; font-size: 14px; }
+.lib-entry-text { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+
+.lib-kind-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lib-kind {
+  border: 1.5px solid var(--line); background: var(--bg-panel); cursor: pointer; font: inherit;
+  border-radius: 12px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  transition: border-color .15s ease, background .15s ease, transform .15s ease;
+}
+.lib-kind:hover { transform: translateY(-1px); }
+.lib-kind.on { border-color: var(--accent); background: var(--accent-soft); }
+.lib-kind-emoji { font-size: 18px; line-height: 1; }
+.lib-kind-label { font-size: 13px; font-weight: 750; }
+.lib-kind-hint { font-size: 11px; color: var(--muted); text-align: center; }
+
+@media (max-width: 640px) {
+  .lib-kind-row { grid-template-columns: 1fr; }
+}

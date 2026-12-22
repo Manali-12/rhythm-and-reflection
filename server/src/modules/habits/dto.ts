@@ -1,4 +1,4 @@
-import { IsArray, IsBoolean, IsEnum, IsNumber, IsOptional, IsString, ValidateIf } from 'class-validator';
+import { IsArray, IsBoolean, IsEnum, IsNumber, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 import { HabitType } from '@prisma/client';
 
 export class CreateHabitDto {
@@ -9,31 +9,46 @@ export class CreateHabitDto {
   type!: HabitType;
 
   @IsOptional()
+  @ValidateIf((_object, value) => value !== null)
   @IsNumber()
-  targetValue?: number;
+  targetValue?: number | null;
 
   @IsOptional()
+  @ValidateIf((_object, value) => value !== null)
   @IsString()
-  unit?: string;
+  unit?: string | null;
 
   @IsOptional()
   @IsArray()
   scheduleDays?: number[];
 
   @IsOptional()
+  @ValidateIf((_object, value) => value !== null)
   @IsString()
-  color?: string;
+  color?: string | null;
+
+  // Dashboard widget id to mirror ('water'|'steps'|…); null/'' = not on dashboard.
+  @IsOptional()
+  @ValidateIf((_object, value) => value !== null)
+  @IsString()
+  @MaxLength(40)
+  counterKey?: string | null;
 }
 
 export class UpdateHabitDto {
   @IsOptional() @IsString() name?: string;
   @IsOptional() @IsEnum(HabitType) type?: HabitType;
-  @IsOptional() @IsNumber() targetValue?: number;
-  @IsOptional() @IsString() unit?: string;
+  @IsOptional() @ValidateIf((_object, value) => value !== null) @IsNumber() targetValue?: number | null;
+  @IsOptional() @ValidateIf((_object, value) => value !== null) @IsString() unit?: string | null;
   @IsOptional() @IsArray() scheduleDays?: number[];
-  @IsOptional() @IsString() color?: string;
+  @IsOptional() @ValidateIf((_object, value) => value !== null) @IsString() color?: string | null;
   @IsOptional() @IsBoolean() isActive?: boolean;
   @IsOptional() @IsNumber() sortOrder?: number;
+  @IsOptional()
+  @ValidateIf((_object, value) => value !== null)
+  @IsString()
+  @MaxLength(40)
+  counterKey?: string | null;
 }
 
 export class UpsertHabitLogDto {

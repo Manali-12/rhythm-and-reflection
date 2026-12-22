@@ -51,7 +51,7 @@ class BackupController {
   @Get('export')
   async export() {
     const where = { workspaceId: workspaceId() } as const;
-    const [workspace, pages, blocks, dailyEntries, goals, tasks, habits, habitLogs, books, assets, milestones, timeBlocks, weeklyReviews, monthlyReviews, yearlyReviews, settings] = await Promise.all([
+    const [workspace, pages, blocks, dailyEntries, goals, tasks, habits, habitLogs, books, assets, milestones, timeBlocks, weeklyReviews, monthlyReviews, yearlyReviews, settings, libraries, libraryEntries] = await Promise.all([
       this.prisma.workspace.findUnique({ where: { id: workspaceId() } }),
       this.prisma.page.findMany({ where }),
       this.prisma.block.findMany({ where: { page: { workspaceId: workspaceId() } } }),
@@ -68,6 +68,8 @@ class BackupController {
       this.prisma.monthlyReview.findMany({ where }),
       this.prisma.yearlyReview.findMany({ where }),
       this.prisma.setting.findMany({ where }),
+      this.prisma.library.findMany({ where }),
+      this.prisma.libraryEntry.findMany({ where }),
     ]);
 
     return {
@@ -75,7 +77,7 @@ class BackupController {
       exportedAt: new Date().toISOString(),
       warning: 'Images are excluded from JSON backup in v0.1; uploaded files are not included (asset metadata is).',
       // assets are exported in full (metadata only — the files themselves are never uploaded)
-      data: { workspace, pages, blocks, dailyEntries, goals, tasks, habits, habitLogs, books, assets, milestones, timeBlocks, weeklyReviews, monthlyReviews, yearlyReviews, settings },
+      data: { workspace, pages, blocks, dailyEntries, goals, tasks, habits, habitLogs, books, assets, milestones, timeBlocks, weeklyReviews, monthlyReviews, yearlyReviews, settings, libraries, libraryEntries },
     };
   }
 
@@ -96,18 +98,23 @@ class BackupController {
         throw new BadRequestException(`Invalid backup payload: data.${key} must be an array`);
       }
     }
-    for (const key of [...REQUIRED_COLLECTIONS, 'blocks']) {
+    for (const key of [...REQUIRED_COLLECTIONS, 'blocks', 'libraries', 'libraryEntries']) {
       const rows = data[key];
       if (Array.isArray(rows) && rows.some((row: unknown) => row === null || typeof row !== 'object')) {
         throw new BadRequestException(`Invalid backup payload: data.${key} contains a non-object row`);
       }
     }
     const blocks: any[] = Array.isArray(data.blocks) ? data.blocks : [];
+    // libraries were added after v0.1 — old exports simply lack them (like `blocks`)
+    const libraries: any[] = Array.isArray(data.libraries) ? data.libraries : [];
+    const libraryEntries: any[] = Array.isArray(data.libraryEntries) ? data.libraryEntries : [];
 
     const counts = await this.prisma.$transaction(
       async (tx) => {
         // ---- delete children first (self-referencing tables go in one statement each, which is safe) ----
         await tx.block.deleteMany();
+        await tx.libraryEntry.deleteMany();
+        await tx.library.deleteMany();
         await tx.habitLog.deleteMany();
         await tx.task.deleteMany();
         await tx.goal.deleteMany();
@@ -153,6 +160,8 @@ class BackupController {
         return {
           pages: await count(pages, (d) => tx.page.createMany({ data: d })),
           blocks: await count(orderedBlocks, (d) => tx.block.createMany({ data: d })),
+          libraries: await count(libraries, (d) => tx.library.createMany({ data: d })),
+          libraryEntries: await count(libraryEntries, (d) => tx.libraryEntry.createMany({ data: d })),
           dailyEntries: await count(data.dailyEntries, (d) => tx.dailyEntry.createMany({ data: d })),
           goals: await count(goals, (d) => tx.goal.createMany({ data: d })),
           tasks: await count(data.tasks, (d) => tx.task.createMany({ data: d })),

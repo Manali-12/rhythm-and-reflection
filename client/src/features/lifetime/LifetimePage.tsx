@@ -2,7 +2,7 @@ import { motion } from 'motion/react';
 import { TopBar } from '../../components/TopBar';
 import { SectionTabs, usePersistedTab } from '../../components/SectionTabs';
 import { RichTextarea } from '../../components/RichTextarea';
-import { VisionBoardPanel, useLifetimeReflect, useVisionBoard } from './VisionBoard';
+import { VisionBoardPanel, useLifetimeReflect, useVisionBoard, useVisionPhotos } from './VisionBoard';
 
 const LIFETIME_TABS = [
   { id: 'plan', icon: '🧭', label: 'Plan' },
@@ -24,6 +24,7 @@ export function LifetimePage() {
   // One shared store for the vision fields — Plan and Vision board are two
   // views of the same saved data (the old component-state drafts are gone).
   const { areas, update } = useVisionBoard();
+  const photos = useVisionPhotos();
   const { draft, setDraft } = useLifetimeReflect();
 
   return (
@@ -62,7 +63,7 @@ export function LifetimePage() {
             </section>
           )}
 
-          {tab === 'vision' && <VisionBoardPanel areas={areas} update={update} />}
+          {tab === 'vision' && <VisionBoardPanel areas={areas} update={update} photos={photos} />}
 
           {tab === 'reflect' && (
             <section className="panel">

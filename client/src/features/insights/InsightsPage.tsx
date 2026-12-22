@@ -4,6 +4,7 @@ import { TopBar } from '../../components/TopBar';
 import { SectionTabs, usePersistedTab } from '../../components/SectionTabs';
 import { useHabitHistory, useAllMilestones, useMoodEntries, type HabitRow } from '../../api/insights';
 import { MOODS, moodColor, moodOf } from '../../lib/moods';
+import { HabitFormModal } from '../habits/HabitForm';
 
 /* ------------------------------------------------------------------ date utils */
 
@@ -76,6 +77,7 @@ function HabitsInsight() {
   const to = iso(today);
   const { data, isLoading } = useHabitHistory(from, to);
   const [selected, setSelected] = useState<string>('all');
+  const [adding, setAdding] = useState(false);
 
   const habits = useMemo(() => (data?.habits ?? []).filter((h) => h.isActive), [data?.habits]);
   const logs = data?.logs ?? [];
@@ -174,7 +176,11 @@ function HabitsInsight() {
     return (
       <div className="insight-empty">
         <span className="insight-empty-emoji">🌱</span>
-        No active habits yet — add one on the Day or Month page and it’ll grow here.
+        No active habits yet — add your first one and it’ll grow here.
+        <div style={{ marginTop: 14 }}>
+          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>+ Add habit</button>
+        </div>
+        {adding && <HabitFormModal habit={null} onClose={() => setAdding(false)} />}
       </div>
     );
   }
@@ -184,6 +190,9 @@ function HabitsInsight() {
 
   return (
     <>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>+ Add habit</button>
+      </div>
       <div className="stat-grid">
         <div className="stat-card">
           <div className="stat-value">{pct30}%</div>
@@ -278,6 +287,8 @@ function HabitsInsight() {
           })}
         </div>
       </section>
+
+      {adding && <HabitFormModal habit={null} onClose={() => setAdding(false)} />}
     </>
   );
 }

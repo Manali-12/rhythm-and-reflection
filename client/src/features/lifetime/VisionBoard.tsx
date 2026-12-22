@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { RichTextarea } from '../../components/RichTextarea';
 import { useSaveSetting, useSettings, type AppSettings, type VisionArea } from '../../api/settings';
 import { useDebounced } from '../../hooks/useDebounced';
+import { compressPhoto } from '../../lib/image';
 
 /* ------------------------------------------------------------------ defaults */
 
@@ -31,7 +32,7 @@ const COLORS = ['#4f8a5c', '#3f7fc4', '#d97757', '#c85f86', '#7a63c9', '#b08968'
  * Both the Vision board and the Plan/Reflect fields use this so edits made
  * seconds apart in different fields never overwrite each other.
  */
-function usePersistedSettingObject<K extends 'visionBoard' | 'lifetimeReflect', T extends object>(key: K, fallback: T) {
+function usePersistedSettingObject<K extends 'visionBoard' | 'lifetimeReflect' | 'visionPhotos', T extends object>(key: K, fallback: T) {
   const { data: settings } = useSettings();
   const qc = useQueryClient();
   const save = useSaveSetting();
@@ -84,21 +85,83 @@ export function useLifetimeReflect() {
   return { draft, setDraft };
 }
 
+/** Max photos per life-area card (a 2×2 collage). */
+export const VISION_PHOTO_LIMIT = 4;
+
+/**
+ * 📷 Photo collages for the vision board — stored in their own settings key
+ * (`visionPhotos`) so text edits never re-send megabytes of image data.
+ * Photos are compressed data-URLs; they ride the Drive/JSON backup.
+ */
+export function useVisionPhotos() {
+  const { value, set } = usePersistedSettingObject('visionPhotos', {} as Record<string, string[]>);
+  const get = (areaId: string): string[] => value[areaId] ?? [];
+  const add = (areaId: string, url: string) =>
+    set((prev) => {
+      const list = prev[areaId] ?? [];
+      if (list.length >= VISION_PHOTO_LIMIT) return prev;
+      return { ...prev, [areaId]: [...list, url] };
+    });
+  const remove = (areaId: string, idx: number) =>
+    set((prev) => {
+      const list = prev[areaId] ?? [];
+      const next = list.filter((_, i) => i !== idx);
+      return next.length ? { ...prev, [areaId]: next } : Object.fromEntries(Object.entries(prev).filter(([k]) => k !== areaId));
+    });
+  return { get, add, remove };
+}
+
+export type VisionPhotos = ReturnType<typeof useVisionPhotos>;
+
 /* ------------------------------------------------------------------ board UI */
 
-export function VisionBoardPanel({ areas, update }: { areas: VisionArea[]; update: (id: string, patch: Partial<VisionArea>) => void }) {
+export function VisionBoardPanel({
+  areas,
+  update,
+  photos,
+}: {
+  areas: VisionArea[];
+  update: (id: string, patch: Partial<VisionArea>) => void;
+  photos: VisionPhotos;
+}) {
   const [emojiFor, setEmojiFor] = useState<string | null>(null);
+  // collage: one shared hidden file input — `pickFor` says which card asked
+  const [pickFor, setPickFor] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<{ areaId: string; idx: number } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const openPicker = (areaId: string) => {
+    setPickFor(areaId);
+    fileRef.current?.click();
+  };
+
+  const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // allow re-picking the same file
+    if (!file || !pickFor) return;
+    try {
+      const url = await compressPhoto(file, 1000, 0.75); // small — up to 4 ride the settings row
+      photos.add(pickFor, url);
+      toast.success('Photo added to the board 📷');
+    } catch {
+      toast.error('Could not read that image');
+    }
+  };
+
+  const viewingUrl = viewing ? (photos.get(viewing.areaId)[viewing.idx] ?? null) : null;
+  const viewingArea = viewing ? areas.find((a) => a.id === viewing.areaId) : null;
 
   return (
     <section className="panel">
       <div className="panel-header">
         <div>
           <h2 className="panel-title"><span className="emoji">🖼️</span> Vision board</h2>
-          <p className="panel-sub">Colour-coded life areas with a target year — tap the emoji or a swatch to personalise. Saved to your account.</p>
+          <p className="panel-sub">Colour-coded life areas with a target year and a photo collage — tap the emoji or a swatch to personalise. Saved to your account.</p>
         </div>
         <span className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{areas.length} areas</span>
       </div>
 
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPick} />
       <div className="vb-grid">
         {areas.map((a) => (
           <div className="vb-card" key={a.id} style={{ '--vb-accent': a.color } as CSSProperties}>
@@ -162,6 +225,32 @@ export function VisionBoardPanel({ areas, update }: { areas: VisionArea[]; updat
               />
             </div>
 
+            {/* 📷 2×2 collage — up to 4 photos per area */}
+            <div className="vb-collage" role="group" aria-label={`Photos for ${a.name}`}>
+              {photos.get(a.id).map((url, i) => (
+                <button
+                  type="button"
+                  key={`${a.id}-${i}`}
+                  className="vb-shot"
+                  aria-label={`View photo ${i + 1} for ${a.name}`}
+                  onClick={() => setViewing({ areaId: a.id, idx: i })}
+                >
+                  <img src={url} alt="" />
+                </button>
+              ))}
+              {photos.get(a.id).length < VISION_PHOTO_LIMIT && (
+                <button
+                  type="button"
+                  className="vb-shot vb-shot-add"
+                  aria-label={`Add a photo to ${a.name}`}
+                  onClick={() => openPicker(a.id)}
+                >
+                  <span aria-hidden="true">＋</span>
+                  <small>Photo</small>
+                </button>
+              )}
+            </div>
+
             <div className="vb-swatches" role="group" aria-label={`Colours for ${a.name}`}>
               {COLORS.map((c) => (
                 <button
@@ -177,6 +266,32 @@ export function VisionBoardPanel({ areas, update }: { areas: VisionArea[]; updat
           </div>
         ))}
       </div>
+
+      {/* 🔍 photo lightbox */}
+      {viewing && viewingUrl && viewingArea && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setViewing(null)}>
+          <div className="modal" role="dialog" aria-label={`Photo for ${viewingArea.name}`} onClick={(e) => e.stopPropagation()}>
+            <img src={viewingUrl} alt="" style={{ width: '100%', borderRadius: 12, display: 'block' }} />
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12 }}>
+              <span className="muted" style={{ fontSize: 13 }}>{viewingArea.emoji} {viewingArea.name}</span>
+              <span style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    photos.remove(viewing.areaId, viewing.idx);
+                    setViewing(null);
+                    toast.success('Photo removed');
+                  }}
+                >
+                  🗑 Remove
+                </button>
+                <button type="button" className="btn btn-primary" onClick={() => setViewing(null)}>Close</button>
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

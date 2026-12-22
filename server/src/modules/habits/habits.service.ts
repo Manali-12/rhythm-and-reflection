@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 import { workspaceId } from '../../database/workspace-context.js';
 import { CreateHabitDto, UpdateHabitDto, UpsertHabitLogDto } from './dto.js';
+import { syncHabitLogToCounter } from './widget-sync.js';
 
 @Injectable()
 export class HabitsService {
@@ -18,7 +19,25 @@ export class HabitsService {
     });
   }
 
-  create(dto: CreateHabitDto) {
+  /**
+   * A widget can only be linked to ONE habit per workspace — when a habit
+   * claims a `counterKey`, any other habit holding it is unlinked (null).
+   */
+  private async claimCounterKey(counterKey: string | null | undefined, exceptId?: string) {
+    const key = counterKey || null;
+    if (!key) return;
+    await this.prisma.habit.updateMany({
+      where: {
+        workspaceId: workspaceId(),
+        counterKey: key,
+        ...(exceptId ? { NOT: { id: exceptId } } : {}),
+      },
+      data: { counterKey: null },
+    });
+  }
+
+  async create(dto: CreateHabitDto) {
+    await this.claimCounterKey(dto.counterKey);
     return this.prisma.habit.create({
       data: {
         workspaceId: workspaceId(),
@@ -28,12 +47,20 @@ export class HabitsService {
         unit: dto.unit ?? null,
         scheduleDays: dto.scheduleDays ?? [0, 1, 2, 3, 4, 5, 6],
         color: dto.color ?? null,
+        counterKey: dto.counterKey || null,
       },
     });
   }
 
-  update(id: string, dto: UpdateHabitDto) {
-    return this.prisma.habit.update({ where: { id }, data: dto as any });
+  async update(id: string, dto: UpdateHabitDto) {
+    if (dto.counterKey !== undefined) await this.claimCounterKey(dto.counterKey, id);
+    return this.prisma.habit.update({
+      where: { id },
+      data: {
+        ...dto,
+        ...(dto.counterKey !== undefined ? { counterKey: dto.counterKey || null } : {}),
+      } as any,
+    });
   }
 
   remove(id: string) {
@@ -79,7 +106,7 @@ export class HabitsService {
       valueNumeric = habit.targetValue;
     }
 
-    return this.prisma.habitLog.upsert({
+    const log = await this.prisma.habitLog.upsert({
       where: { habitId_logDate: { habitId, logDate } },
       create: {
         habitId,
@@ -94,6 +121,12 @@ export class HabitsService {
         ...(dto.note !== undefined ? { note: dto.note } : {}),
       },
     });
+
+    // 🔗 linked habit → dashboard widget (direct write, no HTTP loop)
+    if (habit?.counterKey) {
+      await syncHabitLogToCounter(this.prisma, workspaceId(), date, habit, log);
+    }
+    return log;
   }
 
   async stats(month: string) {

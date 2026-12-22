@@ -20,7 +20,7 @@ type Counters = Record<string, number>;
 type EntryRow = { counters?: Counters | null };
 
 /** The fixed starter set — the ⚙️ picker toggles which of these are shown (order = display order). */
-const WIDGETS = [
+export const WIDGETS = [
   { id: 'water', emoji: '💧', name: 'Water' },
   { id: 'steps', emoji: '🚶', name: 'Steps' },
   { id: 'study', emoji: '📚', name: 'Study' },
@@ -116,6 +116,12 @@ export function CounterWidgets({ date }: { date: string }) {
     onError: (_e, _patch, ctx) => {
       if (ctx?.prev) qc.setQueryData(['daily-counters', date], ctx.prev);
       toast.error('Could not save widget');
+    },
+    onSuccess: () => {
+      // 🔗 the server mirrors widget changes into linked habit logs
+      qc.invalidateQueries({ queryKey: ['habit-logs'] });
+      qc.invalidateQueries({ queryKey: ['habit-stats'] });
+      qc.invalidateQueries({ queryKey: ['habit-history'] });
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['daily-counters', date] }),
   });

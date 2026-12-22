@@ -23,6 +23,8 @@ export type AppSettings = {
   savedSparks?: SavedSpark[];
   /** 🖼️ Lifetime → Vision board: one card per life area (emoji, colour, target year, intention). */
   visionBoard?: VisionArea[];
+  /** 🖼️ Vision board photo collages: areaId → up to 4 compressed JPEG data-URLs. */
+  visionPhotos?: Record<string, string[]>;
   /** 💭 Lifetime → Reflect tab text (was local draft-only before). */
   lifetimeReflect?: { values?: string; legacy?: string };
 };

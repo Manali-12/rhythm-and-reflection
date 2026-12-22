@@ -39,6 +39,15 @@ enum HabitType {
   NUMERIC
 }
 
+// A user-created library (Month → Library → “+ New library”): free-form
+// collections with text and/or photo entries. Built-ins (Books, Photo
+// memories) keep their own tables; custom libraries live here.
+enum LibraryKind {
+  TEXT
+  PHOTO
+  BOTH
+}
+
 enum BookStatus {
   TO_READ
   READING
@@ -79,6 +88,8 @@ model Workspace {
   habits       Habit[]
   books        Book[]
   assets       Asset[]
+  libraries    Library[]
+  libraryEntries LibraryEntry[]
   milestones   Milestone[]
   timeBlocks   TimeBlock[]
   weeklyReviews WeeklyReview[]
@@ -227,6 +238,9 @@ model Habit {
   unit         String?
   scheduleDays Json       @default("[0,1,2,3,4,5,6]") @map("schedule_days")
   color        String?
+  // Dashboard widget id ('water'|'steps'|'study'|'meds'|'chores'|'jobs') this
+  // habit mirrors — NULL = not linked; both directions sync in the services.
+  counterKey   String?    @map("counter_key")
   isActive     Boolean    @default(true) @map("is_active")
   sortOrder    Int        @default(0) @map("sort_order")
   createdAt    DateTime   @default(now()) @map("created_at")
@@ -269,6 +283,41 @@ model Book {
 
   @@index([workspaceId, status])
   @@map("books")
+}
+
+// User-created library (Month → Library → “+ New library”).
+model Library {
+  id          String        @id @default(cuid())
+  workspaceId String        @map("workspace_id")
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  emoji       String        @default("📁")
+  kind        LibraryKind   @default(TEXT)
+  sortOrder   Int           @default(0) @map("sort_order")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  entries     LibraryEntry[]
+
+  @@index([workspaceId])
+  @@map("libraries")
+}
+
+// One entry inside a custom library. `photo` is a compressed data-URL (same
+// approach as photo-of-the-day) so it rides the JSON/Drive backup for free.
+model LibraryEntry {
+  id          String   @id @default(cuid())
+  workspaceId String   @map("workspace_id")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  libraryId   String   @map("library_id")
+  library     Library  @relation(fields: [libraryId], references: [id], onDelete: Cascade)
+  title       String   @default("")
+  text        String   @default("")
+  photo       String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([workspaceId, libraryId])
+  @@map("library_entries")
 }
 
 model Asset {
