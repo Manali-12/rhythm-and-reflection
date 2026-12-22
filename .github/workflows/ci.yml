@@ -12,9 +12,9 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -67,7 +67,7 @@ jobs:
   #   runs-on: ubuntu-latest
   #   environment: production   # requires manual approval
   #   steps:
-  #     - uses: actions/checkout@v4
+  #     - uses: actions/checkout@v5
   #     - name: Pre-migration backup (pg_dump, kept as an artifact + on the host)
   #       run: ssh $HOST 'pg_dump "$DATABASE_URL" | gzip > /var/backups/rr-$(date +%F-%H%M).sql.gz'
   #     - name: Apply migrations (forward-only, additive)

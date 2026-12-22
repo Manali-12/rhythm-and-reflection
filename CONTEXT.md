@@ -6,17 +6,18 @@ Rhythm & Reflection (R&R) is a Notion-inspired planning/journaling PWA with hori
 **Stack:** React 19 + TypeScript (Vite) client, NestJS + TypeScript server, PostgreSQL 16 + Prisma, TanStack Query, React Router, `motion` (framer-motion successor), `sonner` toasts. **Multi-user**: sign in with Google (or a dev-mock login) — each account gets its own workspace and its own Drive backup.
 
 ## Canonical paths & sync
-- **Canonical repo:** `/Users/manali/Projects/rhythm-and-reflection/` → `client/`, `server/`, `README.md`, `CONTEXT.md`
-- **Synced copy:** `/Users/manali/Documents/Default Project/` → `rhythm-reflection-client/`, `rhythm-reflection-server/`, `README.md`
+- **Canonical repo:** `/Users/manali/Projects/rhythm-and-reflection/` → `client/`, `server/`, `README.md`, `CONTEXT.md`, `PRODUCTION.md`, `.github/workflows/ci.yml`
+- **Synced copy:** `/Users/manali/Documents/Default Project/` → `rhythm-reflection-client/`, `rhythm-reflection-server/`, `README.md`, `context.md`, `PRODUCTION.md`
 - After every edit, sync with:
   ```bash
   cd /Users/manali/Projects/rhythm-and-reflection && DOCS="/Users/manali/Documents/Default Project" && \
   rsync -a --exclude node_modules --exclude dist --exclude '*.tsbuildinfo' --exclude uploads ./client/ "$DOCS/rhythm-reflection-client/" && \
   rsync -a --exclude node_modules --exclude dist --exclude '*.tsbuildinfo' --exclude uploads ./server/ "$DOCS/rhythm-reflection-server/" && \
-  cp README.md "$DOCS/README.md"
+  cp README.md "$DOCS/README.md" && cp CONTEXT.md "$DOCS/context.md" && cp PRODUCTION.md "$DOCS/PRODUCTION.md"
   ```
   Then in the synced copy: `npx prisma generate`, `npx tsc --noEmit` (server), `npm run build` (both).
-- Not a git repo. Nothing is committed.
+- **Version control:** git repo on `main`, remote `origin` = **private** `github.com/Manali-12/rhythm-and-reflection` (gh CLI authenticated as `Manali-12`, credential helper wired via `gh auth setup-git`; token has `workflow` scope so CI files can be pushed). `.env*` ignored (only `.env.example` committed), `web-app/` (legacy scaffold) ignored but kept on disk. First commit `b2fabc0`.
+- **CI:** `.github/workflows/ci.yml` — on push/PR to `main`: server `npm ci → prisma generate → tsc --noEmit → vitest → build`, then client `npm ci → tsc -b → build`. **First run green in 47s.** The `deploy` job is a commented template gated on a `production` GitHub environment (manual approval) — fill it in when the host is chosen (see `PRODUCTION.md`).
 
 ## Running services (start of session)
 - Vite dev server: `http://localhost:5174` (5173 is held by an old unrelated `web-app/`)
@@ -248,6 +249,7 @@ Rhythm & Reflection (R&R) is a Notion-inspired planning/journaling PWA with hori
 - Main tab used: `tab_d5837918-da16-464f-af84-85716eae1b05` (list tabs first — it may be stale).
 
 ## Next steps (not yet started)
+- **Production (plan in `PRODUCTION.md`, repo + CI live)**: pick the host (§9 — single VPS + Docker Compose is the recommendation), then fill in the commented `deploy` job in `.github/workflows/ci.yml` (backup → `prisma migrate deploy` → ship → smoke test) and create the `production` GitHub environment with required reviewers. Pre-launch gates from §3: set `AUTH_JWT_SECRET` (dev fallback secret is public in the repo), real prod Google OAuth client + published consent screen, rate-limit `/auth/login`.
 - **Verify in the user's own browser**: the **Insights page** (3 tabs — never click-through-verified, the panel can't finish Google sign-in), the **📸 photo of the day + 📷 Gallery** flow and the **🖼️ theme background pictures** (their settings say `theme: cream` → `cream.svg` should appear behind the whole site; switch themes in Settings to see the other five). Confirm Drive backup still round-trips with `counters` + `mood_note` + the new `photo*` columns (they all ride along in `dailyEntries` rows — photo base64 makes the JSON ~150–300KB heavier per photo).
 - **Google setup is DONE** (real OAuth client ID in both `.env`s, user signed in with their real Gmail, `default-workspace` claimed). Remaining Google-side: while the OAuth consent app is in **Testing** mode, every new user's Gmail must be added as a **Test user** in the console (else "Access blocked" popup); move to **In production** to remove that. Optional later: photo files in backups; scheduled backups while the app is closed (server-side tokens).
 - **Lifetime page content**: ~~vision fields are local drafts only — persist them~~ **DONE** (Vision board tab + `settings.visionBoard`/`lifetimeReflect`, browser-verified). Remaining: 🏔️ Milestones tab is still a placeholder (category cards + "+ Add milestone" not wired to the real milestones API).
