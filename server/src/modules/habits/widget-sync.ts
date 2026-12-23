@@ -17,7 +17,18 @@ import type { PrismaService } from '../../database/prisma.service.js';
  * so `study` converts (120 min ↔ 2 hrs). Any other pair copies the number.
  */
 
-const WIDGET_KEYS = ['water', 'steps', 'study', 'meds', 'chores', 'jobs'] as const;
+const WIDGET_KEYS = [
+  'water',
+  'steps',
+  'study',
+  'meds',
+  'chores',
+  'jobs',
+  'gratitude',
+  'sleep',
+  'reading',
+  'outside',
+] as const;
 
 /** Widget counter value → habit log value (study: minutes → hours). */
 const TO_HABIT: Record<string, (v: number) => number> = {
@@ -120,11 +131,17 @@ export async function syncHabitLogToCounter(
   const clean = Math.max(0, Math.round(value));
 
   const entryDate = new Date(`${date}T00:00:00.000Z`);
-  await prisma.dailyEntry.upsert({
-    where: { workspaceId_entryDate: { workspaceId: ws, entryDate } },
-    create: { workspaceId: ws, entryDate, counters: { [key]: clean } },
-    update: {},
-  });
+  // same find-then-create race as mergeCounters: on a fresh day a concurrent
+  // widget click may create the row first — P2002 means "it exists now"
+  try {
+    await prisma.dailyEntry.upsert({
+      where: { workspaceId_entryDate: { workspaceId: ws, entryDate } },
+      create: { workspaceId: ws, entryDate, counters: { [key]: clean } },
+      update: {},
+    });
+  } catch (e) {
+    if ((e as { code?: string })?.code !== 'P2002') throw e;
+  }
   // same atomic `jsonb ||` merge the widget endpoint uses
   await prisma.$executeRaw`
     UPDATE "daily_entries"

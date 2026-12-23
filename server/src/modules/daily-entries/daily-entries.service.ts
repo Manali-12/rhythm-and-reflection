@@ -67,11 +67,18 @@ export class DailyEntriesService {
         clean[key] = Math.round(value);
       }
     }
-    await this.prisma.dailyEntry.upsert({
-      where: { workspaceId_entryDate: { workspaceId: ws, entryDate } },
-      create: { workspaceId: ws, entryDate },
-      update: {},
-    });
+    // Prisma's upsert is find-then-create, so two concurrent clicks on a day
+    // that has no row yet can both try to INSERT — the loser gets P2002. The
+    // winner's row is already committed by then, so the merge below finds it.
+    try {
+      await this.prisma.dailyEntry.upsert({
+        where: { workspaceId_entryDate: { workspaceId: ws, entryDate } },
+        create: { workspaceId: ws, entryDate },
+        update: {},
+      });
+    } catch (e) {
+      if ((e as { code?: string })?.code !== 'P2002') throw e;
+    }
     await this.prisma.$executeRaw`
       UPDATE "daily_entries"
       SET "counters" = COALESCE("counters", '{}'::jsonb) || ${JSON.stringify(clean)}::jsonb,

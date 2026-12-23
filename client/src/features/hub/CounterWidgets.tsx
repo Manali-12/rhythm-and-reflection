@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { toast } from 'sonner';
@@ -7,19 +7,21 @@ import { useSaveSetting, useSettings, type AppSettings } from '../../api/setting
 
 /**
  * 🎛️ Dashboard counter widgets (Home page row): 💧 water, 🚶 steps,
- * 📚 study, 💊 medicines, 🧹 chores, 📝 job applications — plus a ⚙️ picker
+ * 📚 study, 💊 medicines, 🧹 chores, 📝 job applications — plus the opt-in
+ * set (🙏 gratitude, 💤 sleep, 📖 reading, 🌳 time outside) — and a ⚙️ picker
  * so the user chooses which of them they actually want to track.
  *
  * All counters are stored in `daily_entries.counters` (one JSON object per
  * day), so they ride along with the Google Drive backup/restore for free.
  * Each widget owns a distinct visual — a filling glass, a 10-bar path, a
- * progress ring, capsules, tiles and a 10-application path.
+ * progress ring, capsules, tiles, a 10-application path, stars, a waxing
+ * moon, page lines and a growing tree.
  */
 
 type Counters = Record<string, number>;
 type EntryRow = { counters?: Counters | null };
 
-/** The fixed starter set — the ⚙️ picker toggles which of these are shown (order = display order). */
+/** The full set — the ⚙️ picker toggles which of these are shown (order = display order). */
 export const WIDGETS = [
   { id: 'water', emoji: '💧', name: 'Water' },
   { id: 'steps', emoji: '🚶', name: 'Steps' },
@@ -27,12 +29,34 @@ export const WIDGETS = [
   { id: 'meds', emoji: '💊', name: 'Medicines' },
   { id: 'chores', emoji: '🧹', name: 'Chores' },
   { id: 'jobs', emoji: '📝', name: 'Job applications' },
+  { id: 'gratitude', emoji: '🙏', name: 'Gratitude' },
+  { id: 'sleep', emoji: '💤', name: 'Sleep' },
+  { id: 'reading', emoji: '📖', name: 'Reading' },
+  { id: 'outside', emoji: '🌳', name: 'Time outside' },
 ] as const;
 type WidgetId = (typeof WIDGETS)[number]['id'];
 const ALL_IDS: WidgetId[] = WIDGETS.map((w) => w.id);
 
-/** Fixed goals for the starter set (visual targets — going over shows a badge). */
-const GOALS = { water: 8, steps: 10_000, study: 120, meds: 3, chores: 5, jobs: 10 } as const;
+/**
+ * What shows until the user saves their own pick: the original starter set.
+ * The newer widgets (🙏💤📖🌳) are opt-in from the picker, so adding them
+ * never crowds a dashboard that was happy with six.
+ */
+const DEFAULT_IDS: WidgetId[] = ['water', 'steps', 'study', 'meds', 'chores', 'jobs'];
+
+/** Fixed goals for the set (visual targets — going over shows a badge). */
+const GOALS = {
+  water: 8,
+  steps: 10_000,
+  study: 120,
+  meds: 3,
+  chores: 5,
+  jobs: 10,
+  gratitude: 3,
+  sleep: 480,
+  reading: 30,
+  outside: 120,
+} as const;
 
 const fmtStudy = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ''}` : `${min}m`);
 
@@ -49,13 +73,18 @@ export function CounterWidgets({ date }: { date: string }) {
   const saveSetting = useSaveSetting();
   const [pickerOpen, setPickerOpen] = useState(false);
   const stored = settings?.widgets;
-  const enabled: string[] = stored && stored.length > 0 ? stored : ALL_IDS;
+  // keep only ids that still exist (settings can outlive a widget), fall back to the starter set
+  const picked = (stored ?? []).filter((id): id is WidgetId => (ALL_IDS as readonly string[]).includes(id));
+  const enabled: string[] = picked.length > 0 ? picked : DEFAULT_IDS;
   const show = (id: WidgetId) => enabled.includes(id);
 
   const toggle = (id: WidgetId) => {
-    const next = enabled.includes(id)
-      ? enabled.filter((x) => x !== id)
-      : ALL_IDS.filter((x) => enabled.includes(x) || x === id); // keep display order
+    // read the LATEST list from the query cache: four quick ticks in one frame
+    // must not each recompute from the same stale render and clobber each other
+    const cached = qc.getQueryData<AppSettings>(['settings'])?.widgets;
+    const base = (cached ?? []).filter((x): x is WidgetId => (ALL_IDS as readonly string[]).includes(x));
+    const from = base.length > 0 ? base : DEFAULT_IDS;
+    const next = from.includes(id) ? from.filter((x) => x !== id) : ALL_IDS.filter((x) => from.includes(x) || x === id); // keep display order
     if (next.length === 0) {
       toast.error('Keep at least one widget to track');
       return;
@@ -88,6 +117,23 @@ export function CounterWidgets({ date }: { date: string }) {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
     };
+  }, [pickerOpen]);
+
+  // the full 10-option list can outgrow the space below the gear card —
+  // flip the popover upward instead of running off the bottom of the window
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const [flipUp, setFlipUp] = useState(false);
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const el = pickerRef.current;
+    const gear = el?.closest('.cw-gear');
+    if (!el || !gear) return;
+    // measure against the gear card (position-independent): would the popover,
+    // placed below as CSS defaults, run past the bottom of the window?
+    const fit = () => setFlipUp(gear.getBoundingClientRect().bottom + 8 + el.offsetHeight > window.innerHeight - 8);
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
   }, [pickerOpen]);
 
   /* ---------- responsive column count (grid var; ≤1240px is handled in CSS) ---------- */
@@ -148,6 +194,10 @@ export function CounterWidgets({ date }: { date: string }) {
   const meds = counters.meds ?? 0;
   const chores = counters.chores ?? 0;
   const jobs = counters.jobs ?? 0;
+  const gratitude = counters.gratitude ?? 0;
+  const sleep = counters.sleep ?? 0;
+  const reading = counters.reading ?? 0;
+  const outside = counters.outside ?? 0;
 
   const over = (v: number, goal: number) => (v > goal ? `+${v - goal} over` : '');
 
@@ -422,12 +472,201 @@ export function CounterWidgets({ date }: { date: string }) {
         </motion.section>
       )}
 
+      {/* 🙏 gratitude — three stars, one per thing noted today */}
+      {show('gratitude') && (
+        <motion.section
+          className="panel cw-card"
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3, duration: 0.3 }}
+        >
+          <div className="cw-head">
+            <span className="cw-title">🙏 Gratitude</span>
+            <span className="cw-goal">{gratitude}/{GOALS.gratitude} noted</span>
+          </div>
+          <div className="cw-stars" role="group" aria-label="Things you are grateful for today">
+            {Array.from({ length: GOALS.gratitude }, (_, i) => {
+              const on = gratitude > i;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className={`cw-star ${on ? 'on' : ''}`}
+                  aria-label={`Gratitude ${i + 1} ${on ? 'noted — tap to undo' : 'tap to note'}`}
+                  aria-pressed={on}
+                  onClick={() => setTo('gratitude', i + 1)}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.05 1.1-6.5-4.7-4.6 6.5-.95z" />
+                  </svg>
+                </button>
+              );
+            })}
+            {gratitude > GOALS.gratitude && <span className="cw-over">+{gratitude - GOALS.gratitude} extra</span>}
+          </div>
+          <div className="cw-sub">
+            {gratitude === 0
+              ? 'Tap a star for each thing you’re grateful for'
+              : gratitude < GOALS.gratitude
+                ? `${GOALS.gratitude - gratitude} more to note`
+                : 'All noted — lovely 🌟'}
+          </div>
+          <div className="cw-controls">
+            <button type="button" className="cw-btn" aria-label="Remove a gratitude" onClick={() => bump('gratitude', -1)}>−</button>
+            <button type="button" className="cw-btn cw-btn-main" onClick={() => bump('gratitude', 1)}>+1 grateful</button>
+          </div>
+        </motion.section>
+      )}
+
+      {/* 💤 sleep — a moon that waxes as hours are logged */}
+      {show('sleep') && (
+        <motion.section
+          className="panel cw-card"
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.35, duration: 0.3 }}
+        >
+          <div className="cw-head">
+            <span className="cw-title">💤 Sleep</span>
+            <span className="cw-goal">{fmtStudy(sleep)} / 8h</span>
+          </div>
+          <button
+            type="button"
+            className="cw-moon"
+            aria-label={`Add 30 minutes of sleep (currently ${fmtStudy(sleep)})`}
+            onClick={() => bump('sleep', 30)}
+          >
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <defs>
+                <mask id="cw-moon-mask">
+                  <rect x="0" y="0" width="64" height="64" fill="white" />
+                  {/* shadow slides left as sleep accrues → new moon → waxing → full */}
+                  <circle cx={32 - 48 * Math.min(sleep / GOALS.sleep, 1)} cy="32" r="24" fill="black" />
+                </mask>
+              </defs>
+              <circle cx="32" cy="32" r="24" fill="var(--bg-softer)" />
+              <g mask="url(#cw-moon-mask)">
+                <circle cx="32" cy="32" r="24" fill="#f4d778" />
+                <circle cx="24" cy="26" r="4.5" fill="#e9c769" />
+                <circle cx="39" cy="40" r="6" fill="#e9c769" />
+                <circle cx="41" cy="23" r="3" fill="#e9c769" />
+              </g>
+              <circle cx="32" cy="32" r="24" fill="none" stroke="var(--line)" strokeWidth="2.5" />
+            </svg>
+          </button>
+          <div className="cw-sub">
+            {sleep === 0
+              ? 'Tap the moon to log a night’s sleep'
+              : sleep < GOALS.sleep
+                ? `${fmtStudy(GOALS.sleep - sleep)} to 8h`
+                : '8h — well rested 😴'}
+            {over(sleep, GOALS.sleep) && <span className="cw-over"> · {over(sleep, GOALS.sleep)}</span>}
+          </div>
+          <div className="cw-controls">
+            <button type="button" className="cw-btn" aria-label="Remove 30 minutes of sleep" onClick={() => bump('sleep', -30)}>−30m</button>
+            <button type="button" className="cw-btn cw-btn-main" onClick={() => bump('sleep', 30)}>+30 min</button>
+          </div>
+        </motion.section>
+      )}
+
+      {/* 📖 reading — page lines fill down the page (each line = 5 pages) */}
+      {show('reading') && (
+        <motion.section
+          className="panel cw-card"
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4, duration: 0.3 }}
+        >
+          <div className="cw-head">
+            <span className="cw-title">📖 Reading</span>
+            <span className="cw-goal">{reading}/{GOALS.reading} pages</span>
+          </div>
+          <div className="cw-pages" role="group" aria-label="Pages read today — each line is 5 pages">
+            {Array.from({ length: GOALS.reading / 5 }, (_, i) => {
+              const mark = (i + 1) * 5;
+              const on = reading >= mark;
+              return (
+                <button
+                  key={mark}
+                  type="button"
+                  className={`cw-page-line ${on ? 'on' : ''}`}
+                  aria-label={`${mark} pages`}
+                  title={`${mark} pages`}
+                  onClick={() => setTo('reading', mark)}
+                />
+              );
+            })}
+          </div>
+          <div className="cw-sub">
+            {reading === 0
+              ? 'Tap a line each time you read 5 pages'
+              : reading < GOALS.reading
+                ? `${GOALS.reading - reading} pages to goal`
+                : `${reading} pages — goal done 🎉`}
+            {over(reading, GOALS.reading) && <span className="cw-over"> · {over(reading, GOALS.reading)}</span>}
+          </div>
+          <div className="cw-controls">
+            <button type="button" className="cw-btn" aria-label="Remove 5 pages" onClick={() => bump('reading', -5)}>−5</button>
+            <button type="button" className="cw-btn cw-btn-main" onClick={() => bump('reading', 5)}>+5 pages</button>
+          </div>
+        </motion.section>
+      )}
+
+      {/* 🌳 time outside — the tree grows toward 2h */}
+      {show('outside') && (
+        <motion.section
+          className="panel cw-card"
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.45, duration: 0.3 }}
+        >
+          <div className="cw-head">
+            <span className="cw-title">🌳 Time outside</span>
+            <span className="cw-goal">{fmtStudy(outside)} / 2h</span>
+          </div>
+          <button
+            type="button"
+            className="cw-tree"
+            aria-label={`Add 15 minutes outside (currently ${fmtStudy(outside)})`}
+            onClick={() => bump('outside', 15)}
+          >
+            <svg viewBox="0 0 64 74" aria-hidden="true">
+              <ellipse cx="32" cy="69" rx="19" ry="4" fill="var(--bg-softer)" />
+              <rect x="29.5" y="42" width="5" height="26" rx="2.5" fill="#a8845f" />
+              <g
+                className="cw-canopy"
+                style={{
+                  transform: `scale(${0.45 + 0.55 * Math.min(outside / GOALS.outside, 1)})`,
+                  transformOrigin: '32px 44px',
+                }}
+              >
+                <circle cx="32" cy="30" r="21" fill="#93c48d" />
+                <circle cx="18" cy="38" r="13" fill="#7fb37a" />
+                <circle cx="46" cy="38" r="13" fill="#7fb37a" />
+              </g>
+            </svg>
+          </button>
+          <div className="cw-sub">
+            {outside === 0
+              ? 'Tap the tree for +15 min outside'
+              : outside < GOALS.outside
+                ? `${fmtStudy(GOALS.outside - outside)} to 2h`
+                : '2h outside 🌿'}
+            {over(outside, GOALS.outside) && <span className="cw-over"> · {over(outside, GOALS.outside)}</span>}
+          </div>
+          <div className="cw-controls">
+            <button type="button" className="cw-btn" aria-label="Remove 15 minutes outside" onClick={() => bump('outside', -15)}>−15m</button>
+            <button type="button" className="cw-btn cw-btn-main" onClick={() => bump('outside', 15)}>+15 min</button>
+          </div>
+        </motion.section>
+      )}
+
       {/* ⚙️ picker — choose which widgets you actually track */}
       <motion.section
         className="panel cw-card cw-gear"
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.3, duration: 0.3 }}
+        transition={{ delay: 0.5, duration: 0.3 }}
       >
         <div className="cw-head">
           <span className="cw-title">⚙️ Track</span>
@@ -448,7 +687,7 @@ export function CounterWidgets({ date }: { date: string }) {
           </button>
         </div>
         {pickerOpen && (
-          <div className="cw-picker" role="group" aria-label="Choose which widgets to track">
+          <div ref={pickerRef} className={`cw-picker ${flipUp ? 'up' : ''}`} role="group" aria-label="Choose which widgets to track">
             <div className="cw-picker-title">Show on your dashboard</div>
             {WIDGETS.map((w) => (
               <label className="cw-opt" key={w.id}>

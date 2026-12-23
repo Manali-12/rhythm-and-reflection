@@ -704,6 +704,16 @@ button:focus-visible, a:focus-visible { outline: 2px solid color-mix(in srgb, va
 .hero-night .hero-sub, .hero-night .hero-topline { opacity: .85; }
 
 .hero-topline { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; font-weight: 600; opacity: .78; flex-wrap: wrap; }
+/* the timezone used to float as bare text next to the date — a chip makes it read as a deliberate label */
+.hero-timezone {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+  background: rgba(255, 255, 255, .62);
+  box-shadow: inset 0 0 0 1px rgba(47, 42, 36, .07);
+  color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .02em;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.hero-night .hero-timezone { background: rgba(255, 255, 255, .14); }
 .hero-clock { font-size: clamp(44px, 5vw, 64px); font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .hero-greet { display: flex; flex-direction: column; justify-content: center; gap: 6px; }
 .hero-title { font-size: clamp(26px, 2.6vw, 38px); margin: 0; letter-spacing: -0.02em; line-height: 1.15; }
@@ -794,7 +804,11 @@ button:focus-visible, a:focus-visible { outline: 2px solid color-mix(in srgb, va
   padding: 10px; border-radius: 14px; background: var(--bg-panel);
   box-shadow: 0 14px 34px rgba(47, 42, 36, .20);
   display: flex; flex-direction: column; gap: 2px;
+  /* 10 options now — keep the popover on-screen instead of running off the viewport */
+  max-height: min(60vh, 420px); overflow-y: auto; overscroll-behavior: contain;
 }
+/* JS flips it upward when the space below the gear card is too short */
+.cw-picker.up { top: auto; bottom: calc(100% + 8px); }
 .cw-picker-title { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 4px 8px 8px; }
 .cw-opt { display: flex; align-items: center; gap: 9px; padding: 8px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s ease; }
 .cw-opt:hover { background: var(--bg-softer); }
@@ -802,7 +816,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid color-mix(in srgb, va
 .cw-opt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 💧 glass */
-.cw-glass { display: block; width: 62px; margin: 2px auto 0; padding: 0; border: 0; background: none; cursor: pointer; transition: transform .15s ease; }
+.cw-glass { display: block; width: 72px; margin: 2px auto 0; padding: 0; border: 0; background: none; cursor: pointer; transition: transform .15s ease; }
 .cw-glass:hover { transform: translateY(-2px); }
 .cw-glass:active { transform: scale(.95); }
 .cw-glass svg { width: 100%; height: auto; display: block; }
@@ -853,6 +867,39 @@ button:focus-visible, a:focus-visible { outline: 2px solid color-mix(in srgb, va
 }
 .cw-tile:hover { transform: translateY(-2px); }
 .cw-tile.on { background: color-mix(in srgb, #6fcf97 40%, var(--bg-panel)); color: #2f7a52; }
+
+/* 🙏 gratitude stars */
+.cw-stars { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 74px; }
+.cw-star { border: 0; padding: 5px; background: none; cursor: pointer; line-height: 0; transition: transform .15s ease; }
+.cw-star svg { width: 40px; height: 40px; display: block; }
+.cw-star path { fill: var(--bg-softer); stroke: var(--line); stroke-width: 1.4; transition: fill .3s ease, stroke .3s ease; }
+.cw-star:hover { transform: translateY(-2px) scale(1.06); }
+.cw-star:active { transform: scale(.94); }
+.cw-star.on path { fill: #f4c542; stroke: #e0a92c; }
+
+/* 💤 sleep moon (the SVG mask slides in CSS-free JS; only scale/colour transition) */
+.cw-moon { display: block; width: 74px; margin: 0 auto; padding: 0; border: 0; background: none; cursor: pointer; transition: transform .15s ease; }
+.cw-moon:hover { transform: translateY(-2px); }
+.cw-moon:active { transform: scale(.95); }
+.cw-moon svg { width: 100%; height: auto; display: block; }
+
+/* 📖 reading — stacked page lines (last one short, like a paragraph) */
+.cw-pages { display: flex; flex-direction: column; gap: 7px; justify-content: center; min-height: 74px; }
+.cw-page-line {
+  height: 9px; width: 100%; border: 0; padding: 0; cursor: pointer; border-radius: 5px;
+  background: var(--bg-softer);
+  transition: transform .15s ease, background .3s ease;
+}
+.cw-page-line:last-child { width: 62%; }
+.cw-page-line:hover { transform: translateY(-1px) scaleX(1.02); }
+.cw-page-line.on { background: linear-gradient(90deg, #b7a3e3, #8b6fb0); }
+
+/* 🌳 time outside — the canopy grows toward 2h */
+.cw-tree { display: block; width: 74px; margin: 0 auto; padding: 0; border: 0; background: none; cursor: pointer; transition: transform .15s ease; }
+.cw-tree:hover { transform: translateY(-2px); }
+.cw-tree:active { transform: scale(.95); }
+.cw-tree svg { width: 100%; height: auto; display: block; }
+.cw-canopy { transition: transform .55s cubic-bezier(.22, 1, .36, 1); }
 .widget-row { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 11px; background: var(--bg-softer); font-size: 13.5px; min-width: 0; }
 .widget-row-time { font-size: 12px; font-weight: 700; color: #8a8276; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .widget-row-title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
