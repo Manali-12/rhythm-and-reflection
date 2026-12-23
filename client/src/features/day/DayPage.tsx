@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { TopBar, type SaveState } from '../../components/TopBar';
 import { RichTextarea } from '../../components/RichTextarea';
 import { SectionTabs, usePersistedTab } from '../../components/SectionTabs';
+import { EmojiPicker } from '../../components/EmojiPicker';
 import { API_ORIGIN, api } from '../../api/client';
 import { addDays, formatHumanDate, parseISODate, toISODate } from '../../api/dates';
 import { MOODS } from '../../lib/moods';
@@ -793,14 +794,11 @@ export function DayPage() {
               <div className="photo-body">
                 <img className="photo-preview" src={photoDraft.photo} alt={photoDraft.photoCaption || 'Photo of the day'} />
                 <div className="photo-fields">
-                  <input
+                  <EmojiPicker
                     className="photo-emoji"
                     value={photoDraft.photoEmoji}
-                    maxLength={4}
-                    placeholder="😀"
-                    aria-label="Emoji for this photo"
-                    onChange={(e) => {
-                      const photoEmoji = e.target.value;
+                    label="Emoji for this photo"
+                    onChange={(photoEmoji) => {
                       setPhotoDraft((p) => ({ ...p, photoEmoji }));
                       savePhotoText({ photoEmoji });
                     }}

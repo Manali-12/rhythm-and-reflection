@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import { api } from '../../api/client';
 import { RichTextarea } from '../../components/RichTextarea';
+import { EmojiPicker } from '../../components/EmojiPicker';
 import { renderRich } from '../../lib/rich';
 import { compressPhoto } from '../../lib/image';
 
@@ -319,7 +320,7 @@ function LibraryFormModal({
           <div className="field" style={{ display: 'flex', gap: 10 }}>
             <div style={{ width: 74 }}>
               <label htmlFor="lib-emoji">Emoji</label>
-              <input id="lib-emoji" type="text" maxLength={4} value={emoji} onChange={(e) => setEmoji(e.target.value)} style={{ textAlign: 'center' }} />
+              <EmojiPicker id="lib-emoji" value={emoji} onChange={setEmoji} label="Library emoji" />
             </div>
             <div style={{ flex: 1 }}>
               <label htmlFor="lib-name">Name</label>
