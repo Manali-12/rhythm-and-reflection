@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { TopBar } from '../../components/TopBar';
-import { SectionTabs, usePersistedTab } from '../../components/SectionTabs';
+import { SectionTabs } from '../../components/SectionTabs';
 import { useHabitHistory, useAllMilestones, useMoodEntries, type HabitRow } from '../../api/insights';
 import { MOODS, moodColor, moodOf } from '../../lib/moods';
 import { HabitFormModal } from '../habits/HabitForm';
@@ -32,7 +32,8 @@ const HORIZON_META: Record<string, { emoji: string; label: string }> = {
 type InsightTab = 'habits' | 'milestones' | 'moods';
 
 export function InsightsPage() {
-  const [tab, setTab] = usePersistedTab<InsightTab>('rr-insights-tab', 'habits');
+  // Every horizon/page opens on its first tab (no tab memory anymore).
+  const [tab, setTab] = useState<InsightTab>('habits');
 
   return (
     <>

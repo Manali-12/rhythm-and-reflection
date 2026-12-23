@@ -1,12 +1,14 @@
+import { useState } from 'react';
 import { motion } from 'motion/react';
 import { TopBar } from '../../components/TopBar';
-import { SectionTabs, usePersistedTab } from '../../components/SectionTabs';
+import { SectionTabs } from '../../components/SectionTabs';
 import { RichTextarea } from '../../components/RichTextarea';
-import { VisionBoardPanel, useLifetimeReflect, useVisionBoard, useVisionPhotos } from './VisionBoard';
+import { CollagePanel, VisionBoardPanel, useLifetimeReflect, useVisionBoard, useVisionPhotos } from './VisionBoard';
 
 const LIFETIME_TABS = [
   { id: 'plan', icon: '🧭', label: 'Plan' },
   { id: 'vision', icon: '🖼️', label: 'Vision board' },
+  { id: 'collage', icon: '📸', label: 'Collage' },
   { id: 'reflect', icon: '💭', label: 'Reflect' },
   { id: 'milestones', icon: '🏔️', label: 'Milestones' },
 ] as const;
@@ -20,7 +22,7 @@ const MILESTONE_CATEGORIES = [
 ];
 
 export function LifetimePage() {
-  const [tab, setTab] = usePersistedTab<LifetimeTab>('rr-lifetime-tab', 'plan');
+  const [tab, setTab] = useState<LifetimeTab>('plan');
   // One shared store for the vision fields — Plan and Vision board are two
   // views of the same saved data (the old component-state drafts are gone).
   const { areas, update } = useVisionBoard();
@@ -64,6 +66,8 @@ export function LifetimePage() {
           )}
 
           {tab === 'vision' && <VisionBoardPanel areas={areas} update={update} photos={photos} />}
+
+          {tab === 'collage' && <CollagePanel areas={areas} photos={photos} />}
 
           {tab === 'reflect' && (
             <section className="panel">

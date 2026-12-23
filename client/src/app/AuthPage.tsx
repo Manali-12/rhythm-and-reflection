@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { motion } from 'motion/react';
 import { DEV_LOGIN, GOOGLE_CLIENT_ID, loginWithIdToken } from '../api/auth';
@@ -15,6 +16,9 @@ export function AuthPage() {
   const buttonRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [gisReady, setGisReady] = useState(false);
+  // The dashboard is the app's landing page — after signing in (from any URL
+  // the session expired on) always continue to Home.
+  const navigate = useNavigate();
 
   // Official Google button (rendered by GIS into our div).
   useEffect(() => {
@@ -30,6 +34,7 @@ export function AuthPage() {
             setBusy(true);
             try {
               await loginWithIdToken(resp.credential);
+              navigate('/', { replace: true });
             } catch (err) {
               toast.error(err instanceof Error ? err.message : 'Sign-in failed');
             } finally {
@@ -55,6 +60,7 @@ export function AuthPage() {
     setBusy(true);
     try {
       await loginWithIdToken('dev-mock-login');
+      navigate('/', { replace: true });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Sign-in failed');
     } finally {

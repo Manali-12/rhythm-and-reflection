@@ -15,8 +15,19 @@ export const DEFAULT_VISION: VisionArea[] = [
   { id: 'work', emoji: '🚀', name: 'Work & contribution', color: '#d97757', targetYear: null, intention: '' },
   { id: 'people', emoji: '🤝', name: 'Relationships', color: '#c85f86', targetYear: null, intention: '' },
   { id: 'home', emoji: '🏡', name: 'Home & environment', color: '#b08968', targetYear: null, intention: '' },
+  { id: 'play', emoji: '🎬', name: 'Entertainment & fun', color: '#e0a83c', targetYear: null, intention: '' },
   { id: 'legacy', emoji: '🕊️', name: 'Meaning & legacy', color: '#7a63c9', targetYear: null, intention: '' },
 ];
+
+/**
+ * A stored board predates any area added later (e.g. 🎬 Entertainment) —
+ * append the missing defaults so every board keeps up without a data migration.
+ * Users' own edits/reorders always win; nothing is ever removed.
+ */
+function withMissingAreas(list: VisionArea[]): VisionArea[] {
+  const missing = DEFAULT_VISION.filter((d) => !list.some((a) => a.id === d.id));
+  return missing.length ? [...list, ...missing] : list;
+}
 
 const EMOJI_CHOICES = [
   '💪', '🧠', '🚀', '🤝', '🏡', '🕊️', '🌈', '⭐', '🔥', '🎨',
@@ -71,9 +82,14 @@ function usePersistedSettingObject<K extends 'visionBoard' | 'lifetimeReflect' |
 /** 🖼️ Vision board areas (also powers the 🧭 Plan tab's text fields). */
 export function useVisionBoard() {
   const { value, set } = usePersistedSettingObject('visionBoard', DEFAULT_VISION);
-  const areas = Array.isArray(value) && value.length > 0 ? value : DEFAULT_VISION;
+  const stored = Array.isArray(value) && value.length > 0 ? value : DEFAULT_VISION;
+  const areas = withMissingAreas(stored);
   const update = (id: string, patch: Partial<VisionArea>) =>
-    set((prev) => (Array.isArray(prev) ? prev.map((a) => (a.id === id ? { ...a, ...patch } : a)) : DEFAULT_VISION));
+    set((prev) => {
+      const base = Array.isArray(prev) && prev.length > 0 ? prev : DEFAULT_VISION;
+      // merge first so editing a newly-added default area persists it too
+      return withMissingAreas(base).map((a) => (a.id === id ? { ...a, ...patch } : a));
+    });
   return { areas, update };
 }
 
@@ -191,6 +207,16 @@ export function VisionBoardPanel({
                 value={a.targetYear ?? ''}
                 onChange={(e) => update(a.id, { targetYear: e.target.value === '' ? null : Number(e.target.value) })}
               />
+              <button
+                type="button"
+                className={`vb-done ${a.done ? 'on' : ''}`}
+                aria-pressed={!!a.done}
+                aria-label={`Mark ${a.name} as accomplished`}
+                title={a.done ? 'Accomplished ✓ — tap to undo' : 'Mark this area as accomplished — its photos join the Collage'}
+                onClick={() => update(a.id, { done: !a.done })}
+              >
+                {a.done ? '✅' : '⬜'}
+              </button>
             </div>
 
             {emojiFor === a.id && (
@@ -288,6 +314,74 @@ export function VisionBoardPanel({
                 </button>
                 <button type="button" className="btn btn-primary" onClick={() => setViewing(null)}>Close</button>
               </span>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * 📸 Collage — a massive board of every photo from vision areas marked ✅
+ * accomplished. Masonry-style CSS columns; tap a photo to view it big.
+ */
+export function CollagePanel({ areas, photos }: { areas: VisionArea[]; photos: VisionPhotos }) {
+  const [viewing, setViewing] = useState<{ url: string; area: VisionArea } | null>(null);
+
+  const doneAreas = areas.filter((a) => a.done);
+  const shots = doneAreas.flatMap((a) => photos.get(a.id).map((url) => ({ url, area: a })));
+
+  return (
+    <section className="panel">
+      <div className="panel-header">
+        <div>
+          <h2 className="panel-title"><span className="emoji">📸</span> Accomplished collage</h2>
+          <p className="panel-sub">
+            A massive wall of photos from every vision area you’ve marked ✅ — your wins, all in one place.
+          </p>
+        </div>
+        <span className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
+          {doneAreas.length} done · {shots.length} photo{shots.length === 1 ? '' : 's'}
+        </span>
+      </div>
+
+      {doneAreas.length === 0 ? (
+        <div className="empty-note">
+          🏆 Nothing marked accomplished yet — tap <strong>✅</strong> on a vision card (Vision board tab) and its photos
+          will fill this wall.
+        </div>
+      ) : shots.length === 0 ? (
+        <div className="empty-note">
+          📷 {doneAreas.length === 1 ? 'That area is' : `${doneAreas.length} areas are`} accomplished but have no photos
+          yet — add them on the Vision board.
+        </div>
+      ) : (
+        <div className="collage-grid">
+          {shots.map((s, i) => (
+            <button
+              type="button"
+              key={`${s.area.id}-${i}`}
+              className="collage-shot"
+              aria-label={`View photo from ${s.area.name}`}
+              onClick={() => setViewing(s)}
+            >
+              <img src={s.url} alt="" loading="lazy" />
+              <span className="collage-tag" style={{ background: s.area.color }}>
+                {s.area.emoji} {s.area.name}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {viewing && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setViewing(null)}>
+          <div className="modal" role="dialog" aria-label={`Photo from ${viewing.area.name}`} onClick={(e) => e.stopPropagation()}>
+            <img src={viewing.url} alt="" style={{ width: '100%', borderRadius: 12, display: 'block' }} />
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12 }}>
+              <span className="muted" style={{ fontSize: 13 }}>{viewing.area.emoji} {viewing.area.name}</span>
+              <button type="button" className="btn btn-primary" onClick={() => setViewing(null)}>Close</button>
             </div>
           </div>
         </div>

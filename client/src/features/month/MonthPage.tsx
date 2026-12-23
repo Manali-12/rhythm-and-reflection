@@ -26,7 +26,7 @@ import {
   colorById,
 } from '../milestones/MilestoneRow';
 import { useMilestones } from '../milestones/useMilestones';
-import { SectionTabs, usePersistedTab } from '../../components/SectionTabs';
+import { SectionTabs } from '../../components/SectionTabs';
 import { RichTextarea } from '../../components/RichTextarea';
 import { HabitFormModal } from '../habits/HabitForm';
 import { LibraryTab } from './LibraryTab';
@@ -127,7 +127,7 @@ function MonthNumericCell({
 export function MonthPage() {
   const { month: monthParam = 'current' } = useParams();
   const month = monthParam === 'current' ? currentMonthParam() : monthParam;
-  const [tab, setTab] = usePersistedTab<MonthTab>('rr-month-tab', 'calendar');
+  const [tab, setTab] = useState<MonthTab>('calendar');
   const [y, m] = month.split('-').map(Number);
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const from = `${month}-01`;

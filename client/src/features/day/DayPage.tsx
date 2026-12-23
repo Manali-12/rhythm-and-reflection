@@ -5,7 +5,7 @@ import { Reorder, useDragControls } from 'motion/react';
 import { toast } from 'sonner';
 import { TopBar, type SaveState } from '../../components/TopBar';
 import { RichTextarea } from '../../components/RichTextarea';
-import { SectionTabs, usePersistedTab } from '../../components/SectionTabs';
+import { SectionTabs } from '../../components/SectionTabs';
 import { EmojiPicker } from '../../components/EmojiPicker';
 import { API_ORIGIN, api } from '../../api/client';
 import { addDays, formatHumanDate, parseISODate, toISODate } from '../../api/dates';
@@ -329,7 +329,8 @@ export function DayPage() {
   const qc = useQueryClient();
 
   /* page-level sections behind tabs (same pattern as Year/Month/Week) */
-  const [dayTab, setDayTab] = usePersistedTab<'today' | 'timeline' | 'reflect'>('rr-day-tab', 'today');
+  // Page sections open on the first tab every time (no tab memory).
+  const [dayTab, setDayTab] = useState<'today' | 'timeline' | 'reflect'>('today');
 
   /* ---------- daily reflection ---------- */
   const [saveState, setSaveState] = useState<SaveState>('idle');
@@ -515,6 +516,21 @@ export function DayPage() {
     localStorage.setItem('rr-hours-view', showAllHours ? 'all' : 'compact');
   }, [showAllHours]);
 
+  // Hours the user explicitly asked to see in compact mode (no block yet) —
+  // this is the "＋ Add time stamp" escape hatch when "Show all 24 hours" is off.
+  const [extraHours, setExtraHours] = useState<number[]>(() => {
+    try {
+      const raw = localStorage.getItem('rr-hours-extra');
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((h): h is number => typeof h === 'number' && h >= 0 && h < 24) : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    localStorage.setItem('rr-hours-extra', JSON.stringify(extraHours));
+  }, [extraHours]);
+
   const { data: blocks = [], isError: blocksError } = useQuery<TimeBlock[]>({
     queryKey: ['time-blocks', date],
     queryFn: () => api.get(`/time-blocks?date=${date}`),
@@ -561,6 +577,12 @@ export function DayPage() {
   const plannedBlocks = blocks.filter((b) => b.kind === 'PLANNED');
   const actualBlocks = blocks.filter((b) => b.kind === 'ACTUAL');
   const filledHours = Array.from({ length: 24 }, (_, h) => h).filter((h) => blockByHour[`${tab}:${h}`]);
+  // Compact view: hours with a block + hours the user pinned with "＋ Add time stamp".
+  const visibleHours = [...new Set([...filledHours, ...extraHours])].sort((a, b) => a - b);
+  const hourLabel = (h: number) => `${pad2(h)}:00`;
+  const addHour = (h: number) => setExtraHours((prev) => (prev.includes(h) ? prev : [...prev, h].sort((a, b) => a - b)));
+  // Hours not currently visible — the picker only offers these.
+  const availableHours = Array.from({ length: 24 }, (_, h) => h).filter((h) => !visibleHours.includes(h));
 
   const renderHour = (h: number) => {
     const block = blockByHour[`${tab}:${h}`];
@@ -572,7 +594,14 @@ export function DayPage() {
         block={block}
         onSave={(title, category) => {
           if (block) patchBlock.mutate({ id: block.id, patch: { title, category } });
-          else createBlock.mutate({ hour: h, kind: tab, title, category });
+          else
+            createBlock.mutate(
+              { hour: h, kind: tab, title, category },
+              {
+                // The hour now has a block — it shows on its own, so drop the pin.
+                onSuccess: () => setExtraHours((prev) => prev.filter((x) => x !== h)),
+              },
+            );
         }}
         onDelete={() => {
           if (block) deleteBlock.mutate(block.id);
@@ -891,6 +920,41 @@ export function DayPage() {
               </p>
             )}
 
+            {!showAllHours && (availableHours.length > 0 || extraHours.length > 0) && (
+              <div className="ts-add">
+                <label className="ts-add-label" htmlFor="ts-add-hour">＋ Add time stamp</label>
+                <select
+                  id="ts-add-hour"
+                  className="ts-add-select"
+                  value=""
+                  disabled={availableHours.length === 0}
+                  onChange={(e) => {
+                    if (e.target.value !== '') addHour(Number(e.target.value));
+                  }}
+                >
+                  <option value="">{availableHours.length === 0 ? 'All 24 hours shown' : 'Choose an hour…'}</option>
+                  {availableHours.map((h) => (
+                    <option key={h} value={h}>{hourLabel(h)}</option>
+                  ))}
+                </select>
+                {extraHours.length > 0 && (
+                  <div className="ts-pins" role="group" aria-label="Hours you added">
+                    {extraHours.map((h) => (
+                      <button
+                        key={h}
+                        type="button"
+                        className="ts-pin"
+                        title={`Stop showing ${hourLabel(h)}`}
+                        onClick={() => setExtraHours((prev) => prev.filter((x) => x !== h))}
+                      >
+                        {hourLabel(h)} <span aria-hidden="true">×</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {showAllHours ? (
               DAY_PARTS.map((part) => (
                 <div className="hour-group" key={part.label}>
@@ -902,14 +966,14 @@ export function DayPage() {
                   </div>
                 </div>
               ))
-            ) : filledHours.length === 0 ? (
+            ) : visibleHours.length === 0 ? (
               <div className="empty-note">
                 {tab === 'PLANNED'
-                  ? '🗓️ No hours planned yet. Turn on “Show all 24 hours” to fill in the hours you want.'
-                  : '✅ No hours recorded yet. Turn on “Show all 24 hours” to fill in the hours you want.'}
+                  ? '🗓️ No hours planned yet. Pick an hour with “＋ Add time stamp” above, or turn on “Show all 24 hours”.'
+                  : '✅ No hours recorded yet. Pick an hour with “＋ Add time stamp” above, or turn on “Show all 24 hours”.'}
               </div>
             ) : (
-              <div className="hour-list">{filledHours.map((h) => renderHour(h))}</div>
+              <div className="hour-list">{visibleHours.map((h) => renderHour(h))}</div>
             )}
           </section>
           )}

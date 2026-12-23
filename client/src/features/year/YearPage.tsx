@@ -10,12 +10,14 @@ import { useDebounced } from '../../hooks/useDebounced';
 import { EMOJI_CHOICES, MILESTONE_COLORS, MilestoneRow, colorById, type Milestone } from '../milestones/MilestoneRow';
 import { useMilestones } from '../milestones/useMilestones';
 import { ReflectList, toStringArray, type ReflectItem } from '../reflect/ReflectList';
-import { SectionTabs, usePersistedTab } from '../../components/SectionTabs';
+import { SectionTabs } from '../../components/SectionTabs';
 import { RichTextarea } from '../../components/RichTextarea';
 import { renderRich } from '../../lib/rich';
+import { VisionBoardPanel, useVisionBoard, useVisionPhotos } from '../lifetime/VisionBoard';
 
 const YEAR_TABS = [
   { id: 'plan', icon: '🎯', label: 'Plan' },
+  { id: 'board', icon: '🖼️', label: 'Board' },
   { id: 'reflect', icon: '🪞', label: 'Reflect' },
   { id: 'glance', icon: '📅', label: 'At a glance' },
 ] as const;
@@ -66,7 +68,10 @@ export function YearPage() {
   const { year: yearParam = 'current' } = useParams();
   const year = yearParam === 'current' ? currentYearParam() : yearParam;
   const qc = useQueryClient();
-  const [tab, setTab] = usePersistedTab<YearTab>('rr-year-tab', 'plan');
+  const [tab, setTab] = useState<YearTab>('plan');
+  // 🖼️ Board tab = the vision board (shared store with Lifetime, same data).
+  const { areas, update } = useVisionBoard();
+  const photos = useVisionPhotos();
 
   /* ---------- yearly review (theme, top goal, quarters, wins, lessons) ---------- */
   const { data: yearlyReview } = useQuery<YearlyReview | null>({
@@ -355,6 +360,8 @@ export function YearPage() {
               </div>
             </section>
           )}
+
+          {tab === 'board' && <VisionBoardPanel areas={areas} update={update} photos={photos} />}
 
           {tab === 'reflect' && (
             <section className="panel">

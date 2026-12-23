@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
 export function TopBar({ title, saveState }: { title: string; saveState?: SaveState }) {
@@ -5,7 +7,11 @@ export function TopBar({ title, saveState }: { title: string; saveState?: SaveSt
   return (
     <header className="topbar">
       <div className="topbar-title">
-        <strong>Rhythm & Reflection</strong> / {title}
+        {/* Breadcrumb — the brand segment links back to the Home dashboard. */}
+        <strong>
+          <Link to="/">Rhythm & Reflection</Link>
+        </strong>
+        / {title}
       </div>
       {saveState && saveState !== 'idle' && <div className={`save-indicator ${saveState}`}>{label}</div>}
     </header>

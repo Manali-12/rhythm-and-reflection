@@ -37,6 +37,8 @@ export type VisionArea = {
   color: string;
   targetYear?: number | null;
   intention: string;
+  /** ✅ "Already accomplished" — its photos flow into the Collage tab. */
+  done?: boolean;
 };
 
 export type SparkKind = 'quote' | 'joke';

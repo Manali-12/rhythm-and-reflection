@@ -150,6 +150,10 @@ input, textarea, select { font: inherit; color: inherit; }
 }
 .topbar-title { font-size: 13px; color: var(--muted); }
 .topbar-title strong { color: var(--ink); font-size: 15px; margin-right: 8px; }
+/* Breadcrumb — the brand segment is a link back to the Home dashboard. */
+.topbar-title strong a { color: inherit; text-decoration: none; }
+.topbar-title strong a:hover { text-decoration: underline; }
+.topbar-title strong a:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 3px; border-radius: 4px; }
 .save-indicator { font-size: 12px; color: var(--muted); transition: color 0.2s ease; }
 .save-indicator.saving { color: #9a7b4f; }
 .save-indicator.saved { color: var(--accent); }
@@ -477,6 +481,23 @@ button:focus-visible, a:focus-visible { outline: 2px solid color-mix(in srgb, va
 .ts-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .ts-hint { font-size: 12.5px; margin: 0 0 14px; }
 .ts-hint strong { color: #3f5f46; }
+/* ＋ Add time stamp — lets you pin a specific hour when "Show all 24 hours" is off */
+.ts-add { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
+.ts-add-label { font-size: 12.5px; font-weight: 750; color: var(--muted); }
+.ts-add-select {
+  border: 1px solid var(--line); background: var(--bg-panel); color: var(--ink);
+  font-size: 13px; font-weight: 650; padding: 6px 10px; border-radius: 10px; cursor: pointer;
+}
+.ts-add-select:hover:not(:disabled) { background: var(--bg-soft); }
+.ts-add-select:focus { outline: none; border-color: var(--accent); }
+.ts-add-select:disabled { opacity: .6; cursor: default; }
+.ts-pins { display: flex; gap: 6px; flex-wrap: wrap; }
+.ts-pin {
+  border: 0; cursor: pointer; font-size: 12px; font-weight: 750; color: var(--muted);
+  background: var(--bg-soft); border-radius: 999px; padding: 4px 10px;
+  transition: background .15s ease, color .15s ease;
+}
+.ts-pin:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--ink); }
 .cat-legend { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
 .cat-legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 
@@ -1426,6 +1447,34 @@ button:focus-visible, a:focus-visible { outline: 2px solid color-mix(in srgb, va
 }
 .vb-shot-add small { font-size: 11px; font-weight: 700; }
 .vb-shot-add:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+/* ✅ "already accomplished" toggle on each card */
+.vb-done {
+  flex: none; width: 34px; height: 30px; border: 1px solid var(--line); background: var(--bg-panel);
+  border-radius: 8px; font-size: 14px; line-height: 1; cursor: pointer; padding: 0;
+  transition: transform .15s ease, background .15s ease, border-color .15s ease;
+}
+.vb-done:hover { transform: scale(1.06); background: var(--bg-soft); }
+.vb-done.on {
+  background: color-mix(in srgb, #4f8a5c 18%, transparent);
+  border-color: color-mix(in srgb, #4f8a5c 45%, transparent);
+}
+
+/* 📸 Accomplished collage — a masonry wall of photos from ✅ areas */
+.collage-grid { columns: 4 240px; column-gap: 14px; }
+.collage-shot {
+  position: relative; display: block; width: 100%; margin: 0 0 14px; padding: 0; border: 0;
+  background: none; cursor: pointer; break-inside: avoid; border-radius: 14px; overflow: hidden;
+  box-shadow: 0 6px 18px rgba(47, 42, 36, .1);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.collage-shot:hover { transform: translateY(-3px) scale(1.01); box-shadow: 0 12px 26px rgba(47, 42, 36, .16); }
+.collage-shot img { display: block; width: 100%; height: auto; }
+.collage-tag {
+  position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px);
+  font-size: 11.5px; font-weight: 750; color: #fff; padding: 3px 9px; border-radius: 999px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  backdrop-filter: blur(4px); box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+}
 
 /* ---------- 📚 Library tab (Month → Library) ---------- */
 .lib-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

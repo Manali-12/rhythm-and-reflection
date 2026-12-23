@@ -1,7 +1,4 @@
-import { useState } from 'react';
-
 export type TabDef<T extends string> = { id: T; icon: string; label: string };
-
 /**
  * Top navigation used by the Year, Month and Week pages: clicking a tab
  * shows the matching section below instead of scrolling through everything.
@@ -34,25 +31,4 @@ export function SectionTabs<T extends string>({
       ))}
     </div>
   );
-}
-
-/** Tab state that survives reloads, e.g. `usePersistedTab('rr-month-tab', 'calendar')`. */
-export function usePersistedTab<T extends string>(key: string, fallback: T): [T, (tab: T) => void] {
-  const [tab, setTabState] = useState<T>(() => {
-    try {
-      const saved = window.localStorage.getItem(key);
-      return (saved as T | null) ?? fallback;
-    } catch {
-      return fallback;
-    }
-  });
-  const setTab = (next: T) => {
-    setTabState(next);
-    try {
-      window.localStorage.setItem(key, next);
-    } catch {
-      /* ignore */
-    }
-  };
-  return [tab, setTab];
 }

@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { TopBar } from '../../components/TopBar';
 import { api } from '../../api/client';
 import { addDays, formatShortDate, parseISODate, startOfWeek, toISODate } from '../../api/dates';
-import { SectionTabs, usePersistedTab } from '../../components/SectionTabs';
+import { SectionTabs } from '../../components/SectionTabs';
 import { RichTextarea } from '../../components/RichTextarea';
 import { WeekCalendar } from './WeekCalendar';
 
@@ -164,7 +164,7 @@ export function WeekPage() {
   const from = toISODate(start);
   const to = toISODate(end);
   const qc = useQueryClient();
-  const [tab, setTab] = usePersistedTab<WeekTab>('rr-week-tab', 'calendar');
+  const [tab, setTab] = useState<WeekTab>('calendar');
 
   /* ---------- shared 7-day reflection (memory + learned) ---------- */
   const { data = [], isError } = useQuery<DailyEntry[]>({
