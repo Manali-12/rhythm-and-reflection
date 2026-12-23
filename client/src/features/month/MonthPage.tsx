@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import { TopBar } from '../../components/TopBar';
 import { API_ORIGIN, api, assetUrl } from '../../api/client';
-import { addDays, currentMonthParam, parseISODate, toISODate } from '../../api/dates';
+import { addDays, currentMonthParam, parseISODate, todayISO, toISODate } from '../../api/dates';
 import {
   HABIT_GRAPH_OPTIONS,
   HABIT_GRAPH_STORAGE_KEY,
@@ -105,11 +105,12 @@ function MonthNumericCell({
         {done ? '✓' : ''}
       </button>
       <input
-        className="habit-cell-input"
+        className={`habit-cell-input ${draft !== '' ? 'has-value' : ''}`}
         type="number"
         min={0}
         value={draft}
-        placeholder="–"
+        placeholder=""
+        title="Type today's number (optional)"
         aria-label={`${label} value (optional)`}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
@@ -289,6 +290,12 @@ export function MonthPage() {
 
   const logMap: Record<string, HabitLog> = {};
   for (const l of logs) logMap[`${l.habitId}:${l.logDate?.slice(0, 10)}`] = l;
+
+  /* ---------- habit tracker helpers: today's column + weekday labels ---------- */
+  const todayKey = todayISO();
+  const dowOf = (day: number) => new Date(Date.UTC(y, m - 1, day)).getUTCDay();
+  const DOW_LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const DOW_NAME = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
   const upload = async () => {
     if (!uploadFile) return;
@@ -495,46 +502,75 @@ export function MonthPage() {
               <div>
                 <h2 className="panel-title"><span className="emoji">✅</span> Habit tracker</h2>
                 <p className="panel-sub">
-                  Tap the circle to check a habit off. If you did 8,000 of 10,000 steps and that’s enough, type 8,000 and check it — your number stays as logged. Shared with the Day page.
+                  Tap a circle to tick a day off; type a number to log the real value — 8,000 of 10,000 stays 8,000. Tap any date above to open that day.
                 </p>
               </div>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span className="muted" style={{ fontSize: 12 }}>{habits.length} habits · {daysInMonth} days</span>
-                <button type="button" className="btn" onClick={() => setHabitForm(null)}>+ Add habit</button>
+                <button type="button" className="btn btn-primary" onClick={() => setHabitForm(null)}>+ Add habit</button>
               </div>
             </div>
-            <div style={{ overflowX: 'auto' }}>
+            <div className="habit-scroll">
               <table className="habit-table">
                 <thead>
                   <tr>
-                    <th style={{ textAlign: 'left', padding: '8px 10px', position: 'sticky', left: 0, background: '#fff' }}>Habit</th>
-                    {Array.from({ length: daysInMonth }, (_, i) => <th key={i} style={{ padding: '6px 4px', minWidth: 34 }}>{i + 1}</th>)}
+                    <th className="habit-corner">Habit</th>
+                    {Array.from({ length: daysInMonth }, (_, i) => {
+                      const dayNum = i + 1;
+                      const dayKey = `${month}-${`${dayNum}`.padStart(2, '0')}`;
+                      const dow = dowOf(dayNum);
+                      const weekend = dow === 0 || dow === 6;
+                      const isToday = dayKey === todayKey;
+                      return (
+                        <th key={i} className={`habit-th${weekend ? ' weekend' : ''}${isToday ? ' today' : ''}`}>
+                          <Link to={`/day/${dayKey}`} className="habit-day-link" title={`Open ${DOW_NAME[dow]} ${dayKey}`}>
+                            <span className="habit-dow">{DOW_LETTER[dow]}</span>
+                            <span className="habit-daynum">{dayNum}</span>
+                          </Link>
+                        </th>
+                      );
+                    })}
                   </tr>
                 </thead>
                 <tbody>
-                  {habits.map((h) => (
-                    <tr key={h.id}>
-                      <td style={{ padding: '8px 10px', position: 'sticky', left: 0, background: '#fff' }}>
-                        <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
-                          {h.name}
+                  {habits.map((h) => {
+                    const doneCount = logs.filter((l) => l.habitId === h.id && l.isDone).length;
+                    const pct = Math.min(100, Math.round((doneCount / daysInMonth) * 100));
+                    return (
+                    <tr key={h.id} style={{ '--habit-color': h.color ?? 'var(--accent)' } as CSSProperties}>
+                      <th scope="row" className="habit-label">
+                        <div className="habit-name-row">
+                          <span className="habit-dot" style={{ background: h.color ?? 'var(--accent)' }} />
+                          <span className="habit-name" title={h.name}>{h.name}</span>
                           <button
                             type="button"
-                            className="btn"
-                            style={{ padding: '1px 7px', fontSize: 11, lineHeight: 1.6 }}
+                            className="habit-edit"
                             aria-label={`Edit ${h.name}`}
                             onClick={() => setHabitForm(h)}
                           >
                             ✏️
                           </button>
                         </div>
-                        <div className="muted" style={{ fontSize: 11 }}>{h.type === 'NUMERIC' ? `target ${h.targetValue ?? '—'} ${h.unit ?? ''}` : 'checkbox'}</div>
-                      </td>
+                        <div className="habit-meta">
+                          <span className="habit-target">
+                            {h.type === 'NUMERIC' ? `target ${h.targetValue ?? '—'} ${h.unit ?? ''}`.trim() : 'daily check'}
+                          </span>
+                          <span className="habit-count" title={`${doneCount} of ${daysInMonth} days done this month`}>
+                            {doneCount} ✓
+                          </span>
+                        </div>
+                        <div className="habit-rowbar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
+                      </th>
                       {Array.from({ length: daysInMonth }, (_, i) => {
-                        const day = `${month}-${`${i + 1}`.padStart(2, '0')}`;
+                        const dayNum = i + 1;
+                        const day = `${month}-${`${dayNum}`.padStart(2, '0')}`;
                         const log = logMap[`${h.id}:${day}`];
                         const target = h.targetValue ?? 0;
+                        const dow = dowOf(dayNum);
+                        const weekend = dow === 0 || dow === 6;
+                        const isToday = day === todayKey;
                         return (
-                          <td key={day} style={{ textAlign: 'center', padding: '4px 2px' }}>
+                          <td key={day} className={`habit-td${weekend ? ' weekend' : ''}${isToday ? ' today' : ''}`}>
                             {h.type === 'CHECKBOX' ? (
                               <button
                                 type="button"
@@ -565,8 +601,15 @@ export function MonthPage() {
                         );
                       })}
                     </tr>
-                  ))}
-                  {habits.length === 0 && <tr><td colSpan={daysInMonth + 1} className="muted" style={{ padding: 16 }}>No habits yet — press “+ Add habit” above to create your first one.</td></tr>}
+                    );
+                  })}
+                  {habits.length === 0 && (
+                    <tr>
+                      <td colSpan={daysInMonth + 1} className="habit-empty">
+                        🌱 No habits yet — press “+ Add habit” above to create your first one.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>

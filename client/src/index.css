@@ -262,30 +262,87 @@ input, textarea, select { font: inherit; color: inherit; }
 .status-badge { display: inline-flex; align-items: center; padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--bg-soft); color: var(--muted); }
 .status-DONE { background: var(--accent-soft); color: var(--accent); }
 
-/* ---------- habit table ---------- */
-.habit-table { border-collapse: collapse; width: 100%; font-size: 12px; }
-.habit-table th { font-weight: 600; color: var(--muted); font-size: 11px; }
+/* ---------- habit table (Month → Habits) ---------- */
+.habit-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.habit-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12px; }
 .habit-table th, .habit-table td { padding: 7px 5px; }
+.habit-table thead th {
+  font-weight: 600; color: var(--muted); font-size: 11px;
+  background: var(--bg-panel); border-bottom: 1px solid var(--line);
+  padding: 6px 3px; white-space: nowrap;
+}
+/* weekday letter + tappable day number */
+.habit-day-link {
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  text-decoration: none; color: inherit; border-radius: 9px; padding: 2px 3px;
+  transition: background 0.15s ease;
+}
+.habit-day-link:hover { background: var(--accent-soft); }
+.habit-dow { font-size: 9px; font-weight: 700; line-height: 1; color: var(--muted); opacity: 0.7; }
+.habit-daynum {
+  width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 11.5px; font-weight: 700; line-height: 1; color: var(--ink);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.habit-th.weekend .habit-dow { color: var(--muted); opacity: 1; }
+.habit-th.today .habit-dow { color: var(--accent); opacity: 1; }
+.habit-th.today .habit-daynum { background: var(--accent); color: #fff; }
+/* sticky habit column */
+.habit-corner, .habit-table th.habit-label {
+  position: sticky; left: 0; z-index: 2; text-align: left;
+  background: var(--bg-panel); border-right: 1px solid var(--line);
+  box-shadow: 8px 0 14px -12px rgba(0, 0, 0, 0.45);
+}
+.habit-corner { z-index: 3; border-bottom: 1px solid var(--line); }
+.habit-table th.habit-label { min-width: 172px; max-width: 240px; color: var(--ink); font-weight: 400; font-size: 12px; vertical-align: middle; }
+.habit-name-row { display: flex; align-items: center; gap: 6px; }
+.habit-name { font-weight: 650; font-size: 12.5px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* edit pencil: hidden until the row is hovered (always visible on touch) */
+.habit-edit {
+  border: 0; background: transparent; cursor: pointer; font-size: 11px; line-height: 1;
+  padding: 3px 6px; border-radius: 7px; flex: 0 0 auto;
+  opacity: 0; transition: opacity 0.15s ease, background 0.15s ease;
+}
+.habit-table tbody tr:hover .habit-edit, .habit-edit:focus-visible { opacity: 1; }
+.habit-edit:hover { background: var(--bg-soft); }
+@media (hover: none) { .habit-edit { opacity: 0.6; } }
+.habit-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 3px; }
+.habit-target { font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.habit-count {
+  font-size: 10px; font-weight: 700; color: var(--ink); flex: 0 0 auto;
+  background: var(--bg-softer); border-radius: 999px; padding: 1px 6px;
+}
+.habit-rowbar { height: 4px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; margin-top: 6px; }
+.habit-rowbar span { display: block; height: 100%; border-radius: 999px; background: var(--habit-color, var(--accent)); transition: width 0.4s ease; }
+/* day cells: weekend tint + today highlight (inset shadow so row hover can't wipe it) */
+.habit-table td.habit-td { text-align: center; padding: 5px 2px; vertical-align: middle; }
+.habit-table tbody .habit-label, .habit-table tbody .habit-td { border-bottom: 1px solid var(--line); }
+.habit-td.weekend { background: var(--bg-soft); }
+.habit-td.today { box-shadow: inset 0 0 0 999px var(--accent-soft); }
 .habit-table tbody tr { transition: background 0.12s ease; }
 .habit-table tbody tr:hover { background: var(--bg-softer); }
-.habit-table tbody td { border-radius: 0; }
+.habit-table tbody tr:hover .habit-td { background: var(--bg-softer); }
+.habit-table tbody tr:hover .habit-label { background: var(--bg-softer); }
+.habit-table td.habit-empty { padding: 22px 16px; text-align: center; color: var(--muted); }
 .habit-cell-pair { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
 .habit-dot-check {
-  width: 20px; height: 20px; border-radius: 50%; padding: 0; flex: 0 0 auto;
+  width: 21px; height: 21px; border-radius: 50%; padding: 0; flex: 0 0 auto;
   display: grid; place-items: center; font-size: 11px; color: #fff;
-  background: transparent; box-shadow: inset 0 0 0 2px #d3cabc;
+  background: transparent; box-shadow: inset 0 0 0 2px var(--line);
   transition: background .15s ease, box-shadow .15s ease, transform .12s ease;
 }
-.habit-dot-check:hover { box-shadow: inset 0 0 0 2px var(--accent); }
+.habit-dot-check:hover { box-shadow: inset 0 0 0 2px var(--habit-color, var(--accent)); background: var(--accent-soft); }
 .habit-dot-check:active { transform: scale(0.9); }
-.habit-dot-check.done { background: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.habit-dot-check.done { background: var(--habit-color, var(--accent)); box-shadow: inset 0 0 0 2px var(--habit-color, var(--accent)); }
 .habit-cell-input {
-  width: 36px; padding: 3px 2px; border: 0; border-radius: 6px;
-  background: var(--bg-softer); text-align: center; font-size: 11px;
+  width: 40px; padding: 3px 2px; border: 0; border-radius: 6px;
+  background: transparent; text-align: center; font-size: 11px; font-weight: 650; color: var(--ink);
   transition: background 0.15s ease, box-shadow 0.15s ease;
 }
-.habit-cell-input::placeholder { color: #c9c1b3; }
-.habit-cell-input:focus { outline: none; background: var(--bg-panel); box-shadow: 0 0 0 2px rgba(107, 143, 113, 0.25); }
+/* the value box only shows a surface when it holds a number or the cell is hovered */
+.habit-cell-input.has-value { background: var(--bg-softer); }
+.habit-td:hover .habit-cell-input { background: var(--bg-panel); }
+.habit-cell-input:focus { outline: none; background: var(--bg-panel); box-shadow: 0 0 0 2px var(--accent-soft); }
 /* The optional value inputs are compact — hide the native up/down spin buttons. */
 .habit-cell-input, .habit-num { appearance: textfield; -moz-appearance: textfield; }
 .habit-cell-input::-webkit-outer-spin-button, .habit-cell-input::-webkit-inner-spin-button,
