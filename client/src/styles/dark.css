@@ -1,0 +1,85 @@
+/* ============================================================================
+   Dark mode — a DESIGNED palette (deep ink / navy-plum), not an inversion.
+   Loaded last (main.tsx) so it wins the cascade over index.css and the mood
+   themes; the 6 moods still tint the dark surfaces so picking a mood matters.
+
+   Applied via data-mode="dark" on <html> (TopBar toggle, persisted as
+   localStorage `rr-mode`, pre-painted in main.tsx — no flash).
+   ========================================================================== */
+
+:root[data-mode='dark'] {
+  /* base: navy-plum night, one family for the whole shell */
+  --bg: linear-gradient(165deg, #15131d 0%, #1a1725 45%, #201b2c 100%);
+  --bg-image: none; /* light SVG scenes would clash; the gradient carries it */
+  --bg-panel: rgba(35, 31, 48, 0.82);
+  --bg-sidebar: rgba(26, 23, 38, 0.72);
+  --bg-topbar: rgba(21, 19, 30, 0.86);
+  --bg-soft: #262136;
+  --bg-softer: #2c2640;
+
+  --ink: #f1edf8;
+  --ink-2: #cdc6dd;
+  --muted: #9d95b2;
+  --ink-3: #857da0;
+  --ink-4: #6d6686;
+  --line: rgba(255, 255, 255, 0.085);
+  --line-2: rgba(255, 255, 255, 0.16);
+
+  --accent: #93b8f0;
+  --accent-soft: rgba(147, 184, 240, 0.18);
+  --danger: #ef9a9a;
+  --positive: #7fd3a4;
+  --warning: #f0cd7f;
+
+  --chip-bg: rgba(255, 255, 255, 0.075);
+  --track: #3b3450;
+
+  --ok-ink: #7fd3a4;
+  --warn-ink: #f0cd7f;
+  --link: #8ab4ff;
+
+  /* shadows go cool + deeper instead of warm + faint */
+  --shadow-rgb: 8, 6, 16;
+  --shadow: 0 1px 2px rgba(8, 6, 16, 0.4), 0 12px 34px rgba(8, 6, 16, 0.5);
+  --shadow-hover: 0 2px 4px rgba(8, 6, 16, 0.45), 0 18px 46px rgba(8, 6, 16, 0.6);
+  --shadow-1: 0 1px 2px rgba(8, 6, 16, 0.4), 0 2px 8px rgba(8, 6, 16, 0.4);
+  --shadow-2: 0 2px 4px rgba(8, 6, 16, 0.4), 0 12px 28px rgba(8, 6, 16, 0.5);
+  --shadow-3: 0 4px 10px rgba(8, 6, 16, 0.45), 0 24px 56px rgba(8, 6, 16, 0.6);
+  --shadow-pop: 0 6px 16px rgba(8, 6, 16, 0.5), 0 28px 68px rgba(8, 6, 16, 0.66);
+
+  /* timeline category tints, remixed for a dark card */
+  --cat-productive: #23372b;
+  --cat-rest: #22304a;
+  --cat-neutral: #3a3122;
+  --cat-waste: #3d2626;
+
+  --texture-dots: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1.2px);
+  --texture-grid: linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+}
+
+/* Mood identity survives the dark: each mood keeps its hue, lifted for dark. */
+:root[data-mode='dark'][data-theme='cream'] {
+  --accent: #9cc4a4;
+  --accent-soft: rgba(156, 196, 164, 0.18);
+}
+:root[data-mode='dark'][data-theme='dawn'] {
+  --accent: #f0a184;
+  --accent-soft: rgba(240, 161, 132, 0.18);
+}
+:root[data-mode='dark'][data-theme='ocean'] {
+  --accent: #79b4ea;
+  --accent-soft: rgba(121, 180, 234, 0.18);
+}
+:root[data-mode='dark'][data-theme='forest'] {
+  --accent: #86c494;
+  --accent-soft: rgba(134, 196, 148, 0.18);
+}
+:root[data-mode='dark'][data-theme='lavender'] {
+  --accent: #ab9ceb;
+  --accent-soft: rgba(171, 156, 235, 0.18);
+}
+:root[data-mode='dark'][data-theme='rose'] {
+  --accent: #eb96b4;
+  --accent-soft: rgba(235, 150, 180, 0.18);
+}

@@ -31,13 +31,14 @@ import { RichTextarea } from '../../components/RichTextarea';
 import { HabitFormModal } from '../habits/HabitForm';
 import { LibraryTab } from './LibraryTab';
 import { MonthCalendar } from './MonthCalendar';
+import { Icon } from '../../components/Icon';
 
 const MONTH_TABS = [
-  { id: 'calendar', icon: '📅', label: 'Calendar' },
-  { id: 'goals', icon: '🎯', label: 'Goals' },
-  { id: 'habits', icon: '✅', label: 'Habits' },
-  { id: 'reflect', icon: '🪞', label: 'Reflect' },
-  { id: 'library', icon: '📚', label: 'Library' },
+  { id: 'calendar', icon: <Icon name="calendar" size={14} strokeWidth={2.2} />, label: 'Calendar' },
+  { id: 'goals', icon: <Icon name="target" size={14} strokeWidth={2.2} />, label: 'Goals' },
+  { id: 'habits', icon: <Icon name="check-circle" size={14} strokeWidth={2.2} />, label: 'Habits' },
+  { id: 'reflect', icon: <Icon name="pencil" size={14} strokeWidth={2.2} />, label: 'Reflect' },
+  { id: 'library', icon: <Icon name="book" size={14} strokeWidth={2.2} />, label: 'Library' },
 ] as const;
 type MonthTab = (typeof MONTH_TABS)[number]['id'];
 
@@ -338,7 +339,7 @@ export function MonthPage() {
       <div className="content">
         <div className="page-header">
           <div>
-            <div className="page-kicker">🌙 Month horizon</div>
+            <div className="page-kicker page-kicker-plans"><Icon name="grid" size={13} strokeWidth={2.2} /> Month horizon</div>
             <h1 className="page-title">{month}</h1>
             <p className="page-subtitle">Plan, reflect, track habits, keep your library, and collect photo memories.</p>
           </div>
@@ -356,7 +357,7 @@ export function MonthPage() {
             <section className="panel">
               <div className="panel-header">
                 <div>
-                  <h2 className="panel-title"><span className="emoji">🎯</span> Goals &amp; milestones</h2>
+                  <h2 className="panel-title"><span className="emoji"><Icon name="target" size={15} strokeWidth={2.2} /></span> Goals &amp; milestones</h2>
                   <p className="panel-sub">Saved automatically · emojis welcome ✨</p>
                 </div>
                 <span className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{milestonesDone}/{milestones.length} done</span>
@@ -462,7 +463,7 @@ export function MonthPage() {
             <section className="panel">
               <div className="panel-header">
                 <div>
-                  <h2 className="panel-title"><span className="emoji">🪞</span> Reflect</h2>
+                  <h2 className="panel-title"><span className="emoji"><Icon name="pencil" size={15} strokeWidth={2.2} /></span> Reflect</h2>
                   <p className="panel-sub">Monthly review — weekly wins &amp; lessons appear here automatically.</p>
                 </div>
               </div>
@@ -500,7 +501,7 @@ export function MonthPage() {
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2 className="panel-title"><span className="emoji">✅</span> Habit tracker</h2>
+                <h2 className="panel-title"><span className="emoji"><Icon name="check-circle" size={15} strokeWidth={2.2} /></span> Habit tracker</h2>
                 <p className="panel-sub">
                   Tap a circle to tick a day off; type a number to log the real value — 8,000 of 10,000 stays 8,000. Tap any date above to open that day.
                 </p>
@@ -618,7 +619,7 @@ export function MonthPage() {
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2 className="panel-title"><span className="emoji">📈</span> Habit progress</h2>
+                <h2 className="panel-title"><span className="emoji"><Icon name="chart-line" size={15} strokeWidth={2.2} /></span> Habit progress</h2>
                 <p className="panel-sub">Pick the graph you like — progress bars, circles, a line graph or a daily heatmap.</p>
               </div>
               <div className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{stats ? `${Math.round((stats.overallCompletionRate || 0) * 100)}% overall` : '—'}</div>
@@ -670,7 +671,7 @@ export function MonthPage() {
                 <section className="panel">
                   <div className="panel-header">
                     <div>
-                      <h2 className="panel-title"><span className="emoji">📚</span> Books / Library</h2>
+                      <h2 className="panel-title"><span className="emoji"><Icon name="book" size={15} strokeWidth={2.2} /></span> Books / Library</h2>
                       <p className="panel-sub">To Read · Reading · Done</p>
                     </div>
                     <button className="btn" onClick={() => setBookOpen(true)}>+ Add book</button>
@@ -699,7 +700,7 @@ export function MonthPage() {
                 <section className="panel">
                   <div className="panel-header">
                     <div>
-                      <h2 className="panel-title"><span className="emoji">📸</span> Photo memories</h2>
+                      <h2 className="panel-title"><span className="emoji"><Icon name="image" size={15} strokeWidth={2.2} /></span> Photo memories</h2>
                       <p className="panel-sub">Upload a photo, then write the memory behind it.</p>
                     </div>
                     <button className="btn" onClick={() => setUploadOpen(true)}>+ Upload</button>

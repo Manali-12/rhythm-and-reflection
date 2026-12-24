@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import { TopBar } from '../../components/TopBar';
 import { api } from '../../api/client';
+import { Icon } from '../../components/Icon';
 
 /* ------------------------------------------------------------------ types */
 
@@ -57,7 +58,7 @@ export function GalleryPage() {
       <div className="content" onKeyDown={onKey} tabIndex={-1}>
         <div className="page-header">
           <div>
-            <div className="page-kicker">📷 Progress</div>
+            <div className="page-kicker page-kicker-library"><Icon name="image" size={13} strokeWidth={2.2} /> Library</div>
             <h1 className="page-title">Gallery</h1>
             <p className="page-subtitle">Month by month, the photos of your days — with their captions and feelings.</p>
           </div>

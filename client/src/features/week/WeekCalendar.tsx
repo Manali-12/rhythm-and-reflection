@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import { api } from '../../api/client';
 import { addDays, parseISODate, toISODate } from '../../api/dates';
+import { Icon } from '../../components/Icon';
 
 type TimeBlock = {
   id: string;
@@ -232,7 +233,7 @@ export function WeekCalendar({
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title"><span className="emoji">📅</span> Week calendar</h2>
+            <h2 className="panel-title"><span className="emoji"><Icon name="calendar" size={15} strokeWidth={2.2} /></span> Week calendar</h2>
             <p className="panel-sub">Drag an event to another time or day to reschedule · click one to expand · click any hour to add.</p>
           </div>
           <div className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{blocks.length} events</div>

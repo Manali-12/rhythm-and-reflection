@@ -14,12 +14,13 @@ import { SectionTabs } from '../../components/SectionTabs';
 import { RichTextarea } from '../../components/RichTextarea';
 import { renderRich } from '../../lib/rich';
 import { VisionBoardPanel, useVisionBoard, useVisionPhotos } from '../lifetime/VisionBoard';
+import { Icon } from '../../components/Icon';
 
 const YEAR_TABS = [
-  { id: 'plan', icon: '🎯', label: 'Plan' },
-  { id: 'board', icon: '🖼️', label: 'Board' },
-  { id: 'reflect', icon: '🪞', label: 'Reflect' },
-  { id: 'glance', icon: '📅', label: 'At a glance' },
+  { id: 'plan', icon: <Icon name="target" size={14} strokeWidth={2.2} />, label: 'Plan' },
+  { id: 'board', icon: <Icon name="image" size={14} strokeWidth={2.2} />, label: 'Board' },
+  { id: 'reflect', icon: <Icon name="pencil" size={14} strokeWidth={2.2} />, label: 'Reflect' },
+  { id: 'glance', icon: <Icon name="calendar" size={14} strokeWidth={2.2} />, label: 'At a glance' },
 ] as const;
 type YearTab = (typeof YEAR_TABS)[number]['id'];
 
@@ -221,7 +222,7 @@ export function YearPage() {
       <div className="content">
         <div className="page-header">
           <div>
-            <div className="page-kicker">🌱 Year horizon</div>
+            <div className="page-kicker page-kicker-plans"><Icon name="compass" size={13} strokeWidth={2.2} /> Year horizon</div>
             <h1 className="page-title">{year}</h1>
             <p className="page-subtitle">Set the theme and goals, keep the quarterly checkpoints, and reflect on the year.</p>
           </div>
@@ -235,7 +236,7 @@ export function YearPage() {
             <section className="panel">
               <div className="panel-header">
                 <div>
-                  <h2 className="panel-title"><span className="emoji">🎯</span> Plan</h2>
+                  <h2 className="panel-title"><span className="emoji"><Icon name="target" size={15} strokeWidth={2.2} /></span> Plan</h2>
                   <p className="panel-sub">Saved automatically · emojis welcome ✨</p>
                 </div>
                 <span className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{milestonesDone}/{milestones.length} goals done</span>
@@ -367,7 +368,7 @@ export function YearPage() {
             <section className="panel">
               <div className="panel-header">
                 <div>
-                  <h2 className="panel-title"><span className="emoji">🪞</span> Reflect</h2>
+                  <h2 className="panel-title"><span className="emoji"><Icon name="pencil" size={15} strokeWidth={2.2} /></span> Reflect</h2>
                   <p className="panel-sub">Year in review — monthly wins &amp; lessons appear here automatically.</p>
                 </div>
               </div>
@@ -404,7 +405,7 @@ export function YearPage() {
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2 className="panel-title"><span className="emoji">📅</span> Year at a glance</h2>
+                <h2 className="panel-title"><span className="emoji"><Icon name="calendar" size={15} strokeWidth={2.2} /></span> Year at a glance</h2>
                 <p className="panel-sub">Every month of {year} — its focus and milestone progress.</p>
               </div>
               <div className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{monthsReviewed}/12 months with content</div>

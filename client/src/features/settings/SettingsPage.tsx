@@ -16,16 +16,18 @@ import {
 } from '../../api/gdrive';
 import { signOut, useSessionData } from '../../api/auth';
 import { useDriveStatus } from '../../hooks/useDriveBackup';
+import { Icon } from '../../components/Icon';
 
 const HORIZON_ROWS: { id: HorizonId; label: string }[] = [
-  { id: 'home', label: 'Home' },
+  { id: 'home', label: 'Today' },
   { id: 'day', label: 'Day' },
   { id: 'week', label: 'Week' },
   { id: 'month', label: 'Month' },
   { id: 'year', label: 'Year' },
   { id: 'lifetime', label: 'Lifetime' },
-  { id: 'insights', label: 'Insights' },
-  { id: 'gallery', label: 'Gallery' },
+  { id: 'insights', label: 'Health' },
+  { id: 'gallery', label: 'Library' },
+  { id: 'journal', label: 'Journal' },
   { id: 'settings', label: 'Backup & Settings' },
 ];
 
@@ -169,7 +171,7 @@ export function SettingsPage() {
       <div className="content">
         <div className="page-header">
           <div>
-            <div className="page-kicker">⚙️ System</div>
+            <div className="page-kicker"><Icon name="settings" size={13} strokeWidth={2.2} /> System</div>
             <h1 className="page-title">Backup &amp; Settings</h1>
             <p className="page-subtitle">Personalise your icons, birthday and theme — then back up to Google Drive or JSON.</p>
           </div>
@@ -194,7 +196,7 @@ export function SettingsPage() {
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2 className="panel-title"><span className="emoji">🎨</span> Horizon icons</h2>
+                <h2 className="panel-title"><span className="emoji"><Icon name="sparkles" size={15} strokeWidth={2.2} /></span> Horizon icons</h2>
                 <p className="panel-sub">Pick the emoji shown for each horizon in the sidebar.</p>
               </div>
             </div>
@@ -265,7 +267,7 @@ export function SettingsPage() {
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2 className="panel-title"><span className="emoji">🎂</span> Birthday</h2>
+                <h2 className="panel-title"><span className="emoji"><Icon name="heart" size={15} strokeWidth={2.2} /></span> Birthday</h2>
                 <p className="panel-sub">The home page greets you with a happy-birthday wish on your special day.</p>
               </div>
             </div>
@@ -283,7 +285,7 @@ export function SettingsPage() {
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2 className="panel-title"><span className="emoji">🌈</span> Theme</h2>
+                <h2 className="panel-title"><span className="emoji"><Icon name="sun" size={15} strokeWidth={2.2} /></span> Theme</h2>
                 <p className="panel-sub">Six moods — each a graded background with soft, translucent sections.</p>
               </div>
             </div>
@@ -324,7 +326,7 @@ export function SettingsPage() {
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2 className="panel-title"><span className="emoji">☁️</span> Google Drive auto-backup</h2>
+                <h2 className="panel-title"><span className="emoji"><Icon name="cloud" size={15} strokeWidth={2.2} /></span> Google Drive auto-backup</h2>
                 <p className="panel-sub">Your data saves automatically into a “Rhythm &amp; Reflection” folder in your own Drive — restore it from any device.</p>
               </div>
               {drive.phase !== 'disabled' && drive.phase !== 'disconnected' && (
@@ -378,7 +380,7 @@ export function SettingsPage() {
 
           <section className="panel">
             <div className="panel-header">
-              <h2 className="panel-title"><span className="emoji">💾</span> Backup</h2>
+              <h2 className="panel-title"><span className="emoji"><Icon name="download" size={15} strokeWidth={2.2} /></span> Backup</h2>
               <button className="btn btn-primary" onClick={download}>⬇️ Export JSON</button>
             </div>
             <div className="empty-note" style={{ background: '#fff6e8', color: '#7a5c33' }}>

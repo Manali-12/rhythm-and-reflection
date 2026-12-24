@@ -8,13 +8,15 @@ import { api } from '../../api/client';
 import { addDays, formatShortDate, parseISODate, startOfWeek, toISODate } from '../../api/dates';
 import { SectionTabs } from '../../components/SectionTabs';
 import { RichTextarea } from '../../components/RichTextarea';
+import { Icon } from '../../components/Icon';
 import { WeekCalendar } from './WeekCalendar';
+import { GoalMountain } from './GoalMountain';
 
 const WEEK_TABS = [
-  { id: 'calendar', icon: '📅', label: 'Calendar' },
-  { id: 'plan', icon: '🎯', label: 'Plan' },
-  { id: 'reflect', icon: '🪞', label: 'Reflect' },
-  { id: 'overview', icon: '📝', label: 'Overview' },
+  { id: 'calendar', icon: <Icon name="calendar" size={14} strokeWidth={2.2} />, label: 'Calendar' },
+  { id: 'plan', icon: <Icon name="target" size={14} strokeWidth={2.2} />, label: 'Plan' },
+  { id: 'reflect', icon: <Icon name="pencil" size={14} strokeWidth={2.2} />, label: 'Reflect' },
+  { id: 'overview', icon: <Icon name="layers" size={14} strokeWidth={2.2} />, label: 'Overview' },
 ] as const;
 type WeekTab = (typeof WEEK_TABS)[number]['id'];
 
@@ -349,7 +351,9 @@ export function WeekPage() {
       <div className="content">
         <div className="page-header">
           <div>
-            <div className="page-kicker">🗓️ Week horizon</div>
+            <div className="page-kicker page-kicker-plans">
+              <Icon name="calendar" size={13} strokeWidth={2.2} /> Week horizon
+            </div>
             <h1 className="page-title">Week of {formatShortDate(start)}</h1>
             <p className="page-subtitle">Set the week’s goals and each day’s top priority, then reflect on how it went.</p>
           </div>
@@ -371,14 +375,14 @@ export function WeekPage() {
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2 className="panel-title"><span className="emoji">🎯</span> Plan</h2>
+                <h2 className="panel-title"><span className="icon-chip icon-chip-plans"><Icon name="target" size={15} strokeWidth={2.2} /></span> Plan</h2>
                 <p className="panel-sub">Weekly focus &amp; goals — drag the handle to reorder by priority.</p>
               </div>
               <span className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{goalsDone}/{goals.length} done</span>
             </div>
 
             <div className="field">
-              <label>🧭 Weekly focus</label>
+              <label>Weekly focus</label>
               <RichTextarea
                 singleLine
                 value={reviewDraft.focus}
@@ -387,6 +391,9 @@ export function WeekPage() {
                 ariaLabel="Weekly focus"
               />
             </div>
+
+            {/* goals as a climb — the scene reads the same list as the rows below */}
+            <GoalMountain goals={goals} />
 
             <div className="section-label">Goals</div>
             <div className="todo-add">
@@ -440,7 +447,7 @@ export function WeekPage() {
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2 className="panel-title"><span className="emoji">🪞</span> Reflect</h2>
+                <h2 className="panel-title"><span className="emoji"><Icon name="pencil" size={15} strokeWidth={2.2} /></span> Reflect</h2>
                 <p className="panel-sub">Weekly review — saved automatically.</p>
               </div>
             </div>
@@ -476,7 +483,7 @@ export function WeekPage() {
           >
             <div className="panel-header">
               <div>
-                <h2 className="panel-title"><span className="emoji">📌</span> Daily priorities</h2>
+                <h2 className="panel-title"><span className="emoji"><Icon name="flag" size={15} strokeWidth={2.2} /></span> Daily priorities</h2>
                 <p className="panel-sub">One priority for each day. It lands at the top of that day’s to-dos automatically.</p>
               </div>
               <button
@@ -507,7 +514,7 @@ export function WeekPage() {
         {tab === 'overview' && (
         <section className="panel">
           <div className="panel-header">
-            <h2 className="panel-title"><span className="emoji">📅</span> 7-day overview</h2>
+            <h2 className="panel-title"><span className="emoji"><Icon name="calendar" size={15} strokeWidth={2.2} /></span> 7-day overview</h2>
             <span className="muted" style={{ fontSize: 12 }}>Memory + learned are linked to Day</span>
           </div>
           <div className="week-rows">

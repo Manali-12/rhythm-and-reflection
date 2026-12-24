@@ -5,6 +5,7 @@ import { RichTextarea } from '../../components/RichTextarea';
 import { useSaveSetting, useSettings, type AppSettings, type VisionArea } from '../../api/settings';
 import { useDebounced } from '../../hooks/useDebounced';
 import { compressPhoto } from '../../lib/image';
+import { Icon } from '../../components/Icon';
 
 /* ------------------------------------------------------------------ defaults */
 
@@ -171,7 +172,7 @@ export function VisionBoardPanel({
     <section className="panel">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title"><span className="emoji">🖼️</span> Vision board</h2>
+          <h2 className="panel-title"><span className="emoji"><Icon name="image" size={15} strokeWidth={2.2} /></span> Vision board</h2>
           <p className="panel-sub">Colour-coded life areas with a target year and a photo collage — tap the emoji or a swatch to personalise. Saved to your account.</p>
         </div>
         <span className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{areas.length} areas</span>
@@ -336,7 +337,7 @@ export function CollagePanel({ areas, photos }: { areas: VisionArea[]; photos: V
     <section className="panel">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title"><span className="emoji">📸</span> Accomplished collage</h2>
+          <h2 className="panel-title"><span className="emoji"><Icon name="image" size={15} strokeWidth={2.2} /></span> Accomplished collage</h2>
           <p className="panel-sub">
             A massive wall of photos from every vision area you’ve marked ✅ — your wins, all in one place.
           </p>

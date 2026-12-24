@@ -4,11 +4,16 @@ import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { App } from './app/App';
+/* Layered CSS: tokens → component styles → dark palette (order matters). */
+import './styles/tokens.css';
 import './index.css';
+import './styles/dark.css';
 
-/* Paint the saved mood theme before React mounts (avoids a flash of the default). */
+/* Paint the saved mood theme + light/dark mode before React mounts (no flash). */
 try {
   document.documentElement.dataset.theme = localStorage.getItem('rr-theme') || 'cream';
+  const mode = localStorage.getItem('rr-mode');
+  if (mode === 'dark' || mode === 'light') document.documentElement.dataset.mode = mode;
 } catch {
   /* ignore */
 }

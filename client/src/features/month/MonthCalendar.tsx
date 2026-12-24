@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import { api } from '../../api/client';
 import { parseISODate, toISODate } from '../../api/dates';
+import { Icon } from '../../components/Icon';
 
 type TaskStatus = 'PLANNED' | 'PENDING' | 'DONE' | 'DROPPED';
 type Task = { id: string; title: string; status: TaskStatus; periodStart: string; isPriority: boolean; sortOrder: number };
@@ -210,7 +211,7 @@ export function MonthCalendar({ month }: { month: string }) {
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title"><span className="emoji">📅</span> {monthLabel(month)}</h2>
+            <h2 className="panel-title"><span className="emoji"><Icon name="calendar" size={15} strokeWidth={2.2} /></span> {monthLabel(month)}</h2>
             <p className="panel-sub">Tap a day to add events or plans — each item shows as an emoji, full text on hover.</p>
           </div>
           <div className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>

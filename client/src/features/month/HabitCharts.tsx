@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
+import { Icon } from '../../components/Icon';
 
 export type HabitChartKind = 'bars' | 'rings' | 'line' | 'heatmap';
 
@@ -22,11 +23,11 @@ export type HabitStatsData = {
   logs: { habitId: string; logDate: string; valueNumeric: number | null; isDone: boolean }[];
 };
 
-export const HABIT_GRAPH_OPTIONS: { id: HabitChartKind; label: string; icon: string }[] = [
-  { id: 'bars', label: 'Progress', icon: '📊' },
-  { id: 'rings', label: 'Circles', icon: '🍩' },
-  { id: 'line', label: 'Line', icon: '📈' },
-  { id: 'heatmap', label: 'Heatmap', icon: '🗓️' },
+export const HABIT_GRAPH_OPTIONS: { id: HabitChartKind; label: string; icon: ReactNode }[] = [
+  { id: 'bars', label: 'Progress', icon: <Icon name="chart-bar" size={14} strokeWidth={2.2} /> },
+  { id: 'rings', label: 'Circles', icon: <Icon name="target" size={14} strokeWidth={2.2} /> },
+  { id: 'line', label: 'Line', icon: <Icon name="chart-line" size={14} strokeWidth={2.2} /> },
+  { id: 'heatmap', label: 'Heatmap', icon: <Icon name="calendar" size={14} strokeWidth={2.2} /> },
 ];
 
 export const HABIT_GRAPH_STORAGE_KEY = 'rr-habit-graph';

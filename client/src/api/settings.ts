@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 
-export type HorizonId = 'home' | 'day' | 'week' | 'month' | 'year' | 'lifetime' | 'insights' | 'gallery' | 'settings';
+export type HorizonId = 'home' | 'day' | 'week' | 'month' | 'year' | 'lifetime' | 'insights' | 'gallery' | 'journal' | 'settings';
 
 export type HorizonIcons = Partial<Record<HorizonId, string>>;
 
@@ -65,6 +65,7 @@ export const DEFAULT_HORIZON_ICONS: Record<HorizonId, string> = {
   lifetime: '♾️',
   insights: '📊',
   gallery: '📷',
+  journal: '📓',
   settings: '⚙️',
 };
 

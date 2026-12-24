@@ -1,4 +1,6 @@
-export type TabDef<T extends string> = { id: T; icon: string; label: string };
+import type { ReactNode } from 'react';
+
+export type TabDef<T extends string> = { id: T; icon: ReactNode; label: string };
 /**
  * Top navigation used by the Year, Month and Week pages: clicking a tab
  * shows the matching section below instead of scrolling through everything.
@@ -26,7 +28,7 @@ export function SectionTabs<T extends string>({
           className={`chart-tab ${active === tab.id ? 'active' : ''}`}
           onClick={() => onChange(tab.id)}
         >
-          <span aria-hidden="true">{tab.icon}</span> {tab.label}
+          <span className="tab-icon" aria-hidden="true">{tab.icon}</span> {tab.label}
         </button>
       ))}
     </div>

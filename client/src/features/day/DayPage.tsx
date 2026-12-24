@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Reorder, useDragControls } from 'motion/react';
+import { Reorder, motion, useDragControls } from 'motion/react';
 import { toast } from 'sonner';
 import { TopBar, type SaveState } from '../../components/TopBar';
+import { Icon } from '../../components/Icon';
 import { RichTextarea } from '../../components/RichTextarea';
 import { SectionTabs } from '../../components/SectionTabs';
 import { EmojiPicker } from '../../components/EmojiPicker';
@@ -151,6 +152,11 @@ function HourRow({
   onDelete,
   onCategory,
   onMove,
+  dropTarget,
+  onDragOverRow,
+  onDragLeaveRow,
+  onDropBlock,
+  onHourNudge,
 }: {
   hour: number;
   kind: TimeBlockKind;
@@ -159,6 +165,13 @@ function HourRow({
   onDelete: () => void;
   onCategory: (category: TimeBlockCategory) => void;
   onMove: () => void;
+  /** This row is the current drop target while a stamp is being dragged. */
+  dropTarget?: boolean;
+  onDragOverRow?: () => void;
+  onDragLeaveRow?: () => void;
+  onDropBlock?: (blockId: string) => void;
+  /** Keyboard alternative to dragging: move the stamp to another hour. */
+  onHourNudge?: (blockId: string, hour: number) => void;
 }) {
   const [title, setTitle] = useState(block?.title ?? '');
   const [category, setCategory] = useState<TimeBlockCategory>(block?.category ?? 'PRODUCTIVE');
@@ -190,7 +203,52 @@ function HourRow({
   };
 
   return (
-    <div className={`hour-row ${block ? `filled cat-${category}` : 'empty'}`}>
+    <motion.div
+      layout="position"
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+      className={`hour-row ${block ? `filled cat-${category}` : 'empty'} ${dropTarget ? 'drop-target' : ''}`}
+      onDragOver={(e) => {
+        if (!onDropBlock) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        onDragOverRow?.();
+      }}
+      onDragLeave={(e) => {
+        // ignore child-to-child moves inside the row (keeps the highlight steady)
+        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+        onDragLeaveRow?.();
+      }}
+      onDrop={(e) => {
+        if (!onDropBlock) return;
+        e.preventDefault();
+        const id = e.dataTransfer.getData('text/plain');
+        onDragLeaveRow?.();
+        if (id) onDropBlock(id);
+      }}
+    >
+      {block ? (
+        <button
+          type="button"
+          className="hour-grip"
+          data-block-id={block.id}
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.setData('text/plain', block.id);
+            e.dataTransfer.effectAllowed = 'move';
+          }}
+          title="Drag to another hour — or focus and press ↑ / ↓"
+          aria-label={`Reschedule ${label}. Drag to another hour, or press the up and down arrow keys.`}
+          onKeyDown={(e) => {
+            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+            e.preventDefault();
+            onHourNudge?.(block.id, hour + (e.key === 'ArrowUp' ? -1 : 1));
+          }}
+        >
+          <Icon name="grip" size={13} strokeWidth={2} />
+        </button>
+      ) : (
+        <span className="hour-grip-ghost" aria-hidden="true" />
+      )}
       <span className="hour-time">{label}</span>
       <input
         className="hour-input"
@@ -253,7 +311,7 @@ function HourRow({
       ) : (
         <span className="hour-remove-ghost" aria-hidden="true" />
       )}
-    </div>
+    </motion.div>
   );
 }
 
@@ -584,6 +642,47 @@ export function DayPage() {
   // Hours not currently visible — the picker only offers these.
   const availableHours = Array.from({ length: 24 }, (_, h) => h).filter((h) => !visibleHours.includes(h));
 
+  /* ---------- drag-to-reschedule: snap a stamp onto another hour ---------- */
+  const [dropHour, setDropHour] = useState<number | null>(null);
+
+  const hhmmToMin = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5));
+  const minToHHMM = (m: number) => `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
+
+  const moveBlockToHour = (blockId: string, targetHour: number) => {
+    setDropHour(null);
+    if (targetHour < 0 || targetHour > 23) return;
+    const block = blocks.find((b) => b.id === blockId);
+    if (!block) return;
+    const startMin = hhmmToMin(block.startTime);
+    if (Math.floor(startMin / 60) === targetHour) return;
+
+    const occupant = blockByHour[`${tab}:${targetHour}`];
+    if (occupant && occupant.id !== blockId) {
+      toast.error(`${hourLabel(targetHour)} already has a stamp`);
+      return;
+    }
+
+    const duration = block.endTime ? Math.max(15, hhmmToMin(block.endTime) - startMin) : 60;
+    const nextStart = targetHour * 60;
+    const nextEnd = nextStart + duration;
+
+    // optimistic: the row moves immediately, layout animates, then it persists
+    addHour(targetHour);
+    patchBlock.mutate(
+      { id: block.id, patch: { startTime: minToHHMM(nextStart), endTime: nextEnd >= 1440 ? undefined : minToHHMM(nextEnd) } },
+      {
+        onSuccess: () => {
+          // the target is filled now, so it doesn't need to stay pinned
+          setExtraHours((prev) => prev.filter((x) => x !== targetHour));
+          // keep focus with the stamp that just moved (keyboard users)
+          window.setTimeout(() => {
+            document.querySelector<HTMLElement>(`[data-block-id="${block.id}"]`)?.focus();
+          }, 60);
+        },
+      },
+    );
+  };
+
   const renderHour = (h: number) => {
     const block = blockByHour[`${tab}:${h}`];
     return (
@@ -612,6 +711,11 @@ export function DayPage() {
         onMove={() => {
           if (block) switchBlockKind(block);
         }}
+        dropTarget={dropHour === h}
+        onDragOverRow={() => setDropHour((prev) => (prev === h ? prev : h))}
+        onDragLeaveRow={() => setDropHour((prev) => (prev === h ? null : prev))}
+        onDropBlock={(blockId) => moveBlockToHour(blockId, h)}
+        onHourNudge={(blockId, nextHour) => moveBlockToHour(blockId, nextHour)}
       />
     );
   };
@@ -647,7 +751,7 @@ export function DayPage() {
       <div className="content">
         <div className="page-header">
           <div>
-            <div className="page-kicker">☀️ Day horizon</div>
+            <div className="page-kicker page-kicker-today"><Icon name="clock" size={13} strokeWidth={2.2} /> Day horizon</div>
             <h1 className="page-title">{formatHumanDate(d)}</h1>
             <p className="page-subtitle">Plan the day, track what actually happened, and reflect on what you learned.</p>
           </div>
@@ -663,9 +767,9 @@ export function DayPage() {
           active={dayTab}
           onChange={setDayTab}
           tabs={[
-            { id: 'today', icon: '✅', label: 'Today' },
-            { id: 'timeline', icon: '⏱️', label: 'Timeline' },
-            { id: 'reflect', icon: '🪞', label: 'Reflect' },
+            { id: 'today', icon: <Icon name="check-circle" size={14} strokeWidth={2.2} />, label: 'Today' },
+            { id: 'timeline', icon: <Icon name="clock" size={14} strokeWidth={2.2} />, label: 'Timeline' },
+            { id: 'reflect', icon: <Icon name="pencil" size={14} strokeWidth={2.2} />, label: 'Reflect' },
           ]}
         />
 
@@ -691,7 +795,7 @@ export function DayPage() {
             <section className="panel carry-panel">
               <div className="panel-header">
                 <div>
-                  <h2 className="panel-title"><span className="emoji">⏪</span> Left over from earlier days</h2>
+                  <h2 className="panel-title"><span className="emoji"><Icon name="refresh" size={15} strokeWidth={2.2} /></span> Left over from earlier days</h2>
                   <p className="panel-sub">These weren’t completed. Add them to today or drop them.</p>
                 </div>
                 <button
@@ -718,7 +822,7 @@ export function DayPage() {
             <section className="panel">
               <div className="panel-header">
                 <div>
-                  <h2 className="panel-title"><span className="emoji">🎯</span> Priorities &amp; to-dos</h2>
+                  <h2 className="panel-title"><span className="emoji"><Icon name="target" size={15} strokeWidth={2.2} /></span> Priorities &amp; to-dos</h2>
                   <p className="panel-sub">Drag to reorder by priority · check when done, or mark in progress</p>
                 </div>
                 <span className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{items.filter((t) => t.status === 'DONE').length}/{items.length} done</span>
@@ -760,7 +864,7 @@ export function DayPage() {
             <section className="panel">
               <div className="panel-header">
                 <div>
-                  <h2 className="panel-title"><span className="emoji">✅</span> Habits for today</h2>
+                  <h2 className="panel-title"><span className="emoji"><Icon name="check-circle" size={15} strokeWidth={2.2} /></span> Habits for today</h2>
                   <p className="panel-sub">Tick the circle when done — typing a value is optional.</p>
                 </div>
                 <span className="muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{habitsDone}/{activeHabits.length} done</span>
@@ -778,7 +882,7 @@ export function DayPage() {
           <section className="panel photo-panel">
             <div className="panel-header">
               <div>
-                <h2 className="panel-title"><span className="emoji">📸</span> Photo of the day</h2>
+                <h2 className="panel-title"><span className="emoji"><Icon name="image" size={15} strokeWidth={2.2} /></span> Photo of the day</h2>
                 <p className="panel-sub">One photo, a caption, an emoji — and how it made you feel.</p>
               </div>
               {photoDraft.photo && (
@@ -865,8 +969,8 @@ export function DayPage() {
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2 className="panel-title"><span className="emoji">⏱️</span> Time stamps</h2>
-                <p className="panel-sub">A 24-hour timeline — fill in the hours you want, pick a colour, and move planned hours to “actually did”.</p>
+                <h2 className="panel-title"><span className="emoji"><Icon name="clock" size={15} strokeWidth={2.2} /></span> Time stamps</h2>
+                <p className="panel-sub">A 24-hour timeline — fill in the hours you want, pick a colour, and move planned hours to “actually did”. Drag a stamp by its grip to reschedule it (or focus the grip and press ↑ / ↓).</p>
               </div>
               <button
                 type="button"
@@ -981,7 +1085,7 @@ export function DayPage() {
           {dayTab === 'reflect' && (
           <section className="panel">
             <div className="panel-header">
-              <h2 className="panel-title"><span className="emoji">🪞</span> Reflect</h2>
+              <h2 className="panel-title"><span className="emoji"><Icon name="pencil" size={15} strokeWidth={2.2} /></span> Reflect</h2>
               <span className="muted" style={{ fontSize: 12 }}>Linked to Week</span>
             </div>
             <div className="grid-2">

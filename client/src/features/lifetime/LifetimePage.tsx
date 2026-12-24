@@ -4,13 +4,14 @@ import { TopBar } from '../../components/TopBar';
 import { SectionTabs } from '../../components/SectionTabs';
 import { RichTextarea } from '../../components/RichTextarea';
 import { CollagePanel, VisionBoardPanel, useLifetimeReflect, useVisionBoard, useVisionPhotos } from './VisionBoard';
+import { Icon } from '../../components/Icon';
 
 const LIFETIME_TABS = [
-  { id: 'plan', icon: '🧭', label: 'Plan' },
-  { id: 'vision', icon: '🖼️', label: 'Vision board' },
-  { id: 'collage', icon: '📸', label: 'Collage' },
-  { id: 'reflect', icon: '💭', label: 'Reflect' },
-  { id: 'milestones', icon: '🏔️', label: 'Milestones' },
+  { id: 'plan', icon: <Icon name="compass" size={14} strokeWidth={2.2} />, label: 'Plan' },
+  { id: 'vision', icon: <Icon name="image" size={14} strokeWidth={2.2} />, label: 'Vision board' },
+  { id: 'collage', icon: <Icon name="layers" size={14} strokeWidth={2.2} />, label: 'Collage' },
+  { id: 'reflect', icon: <Icon name="pencil" size={14} strokeWidth={2.2} />, label: 'Reflect' },
+  { id: 'milestones', icon: <Icon name="mountain" size={14} strokeWidth={2.2} />, label: 'Milestones' },
 ] as const;
 type LifetimeTab = (typeof LIFETIME_TABS)[number]['id'];
 
@@ -35,7 +36,7 @@ export function LifetimePage() {
       <div className="content">
         <div className="page-header">
           <div>
-            <div className="page-kicker">♾️ Lifetime horizon</div>
+            <div className="page-kicker page-kicker-plans"><Icon name="mountain" size={13} strokeWidth={2.2} /> Lifetime horizon</div>
             <h1 className="page-title">The long view</h1>
             <p className="page-subtitle">Life areas, values, long-term vision and major milestones.</p>
           </div>
@@ -47,7 +48,7 @@ export function LifetimePage() {
           {tab === 'plan' && (
             <section className="panel">
               <div className="panel-header">
-                <h2 className="panel-title"><span className="emoji">🧭</span> Plan</h2>
+                <h2 className="panel-title"><span className="emoji"><Icon name="compass" size={15} strokeWidth={2.2} /></span> Plan</h2>
                 <span className="muted" style={{ fontSize: 12 }}>Vision &amp; big goals · autosaved</span>
               </div>
               {areas.map((a) => (
@@ -72,7 +73,7 @@ export function LifetimePage() {
           {tab === 'reflect' && (
             <section className="panel">
               <div className="panel-header">
-                <h2 className="panel-title"><span className="emoji">💭</span> Reflect</h2>
+                <h2 className="panel-title"><span className="emoji"><Icon name="journal" size={15} strokeWidth={2.2} /></span> Reflect</h2>
                 <span className="muted" style={{ fontSize: 12 }}>Values &amp; legacy</span>
               </div>
               <div className="field"><label>🌟 Values I want to live by</label><RichTextarea value={draft('values')} onChange={setDraft('values')} placeholder="What matters most?" ariaLabel="Values I want to live by" /></div>
@@ -84,7 +85,7 @@ export function LifetimePage() {
             <section className="panel">
               <div className="panel-header">
                 <div>
-                  <h2 className="panel-title"><span className="emoji">🏔️</span> Milestone timeline</h2>
+                  <h2 className="panel-title"><span className="emoji"><Icon name="mountain" size={15} strokeWidth={2.2} /></span> Milestone timeline</h2>
                   <p className="panel-sub">Defining moments across categories.</p>
                 </div>
                 <button className="btn">+ Add milestone</button>

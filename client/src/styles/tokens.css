@@ -1,0 +1,102 @@
+/* ============================================================================
+   R&R design tokens — the single source of truth for the v2 visual language.
+   Loaded BEFORE index.css (main.tsx) so component rules can consume them.
+
+   Layers:
+     1. tokens.css  — this file: type, spacing, radius, shadow, motion, accents
+     2. index.css   — component styles (existing palette :root lives there)
+     3. dark.css    — designed dark palette, loaded LAST so it wins the cascade
+   ========================================================================== */
+
+:root {
+  /* ---------- typography ---------- */
+  --font-display: "Fredoka", "Avenir Next", "Segoe UI", sans-serif;
+  --font-body: "Inter", "Avenir Next", "Segoe UI", sans-serif;
+  --fs-display: clamp(28px, 3.6vw, 38px); /* hero greeting */
+  --fs-h1: 30px;
+  --fs-h2: 20px;
+  --fs-h3: 16px;
+  --fs-body: 14.5px;
+  --fs-small: 13px;
+  --fs-xs: 11.5px;
+
+  /* ---------- spacing scale (4px base) ---------- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 40px;
+
+  /* ---------- radius: bento cards live at 20–28px ---------- */
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 26px;
+  --r-pill: 999px;
+
+  /* ---------- layered soft shadows (warm-tinted, never harsh) ---------- */
+  --shadow-1: 0 1px 2px rgba(47, 42, 36, 0.05), 0 2px 6px rgba(47, 42, 36, 0.05);
+  --shadow-2: 0 2px 4px rgba(47, 42, 36, 0.05), 0 10px 24px rgba(47, 42, 36, 0.08);
+  --shadow-3: 0 4px 10px rgba(47, 42, 36, 0.06), 0 20px 48px rgba(47, 42, 36, 0.12);
+  --shadow-pop: 0 6px 16px rgba(47, 42, 36, 0.10), 0 24px 60px rgba(47, 42, 36, 0.16);
+
+  /* ---------- motion timings ---------- */
+  --dur-fast: 140ms;
+  --dur: 240ms;
+  --dur-slow: 420ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.35, 0.64, 1);
+
+  /* ---------- section accents (used by nav chips, kickers, charts, empties) ---------- */
+  --acc-today: #4a9fe0; /* sky blue … */
+  --acc-today-2: #f2a07b; /* … + peach */
+  --acc-plans: #e8735a; /* coral */
+  --acc-health: #3eb89f; /* mint / teal */
+  --acc-money: #d9a441; /* amber (token kept for completeness) */
+  --acc-home: #d4799b; /* rose (token kept for completeness) */
+  --acc-library: #8b6fd6; /* violet */
+  --acc-journal: #d478b8; /* pink / lilac */
+
+  /* ---------- semantic inks & surfaces (dark.css redefines these) ---------- */
+  --ink-2: #4a453f; /* secondary text */
+  --ink-3: #7d766b; /* tertiary text */
+  --ink-4: #a39a8d; /* faint / placeholder text */
+  --line-2: #ddd5c8; /* stronger divider */
+  --chip-bg: rgba(47, 42, 36, 0.06); /* tinted icon-chip fill */
+  --track: #d9d2c5; /* switch track */
+  --shadow-rgb: 47, 42, 36; /* rgba(var(--shadow-rgb), a) — flips in dark */
+
+  /* ---------- semantic text colours (dark.css lifts them for dark) ---------- */
+  --ok-ink: #2f7a52;
+  --warn-ink: #7a5b17;
+  --link: #2563eb;
+
+  /* ---------- per-category tints (day timeline rows) ---------- */
+  --cat-productive: #e9f2ea;
+  --cat-rest: #e7eef7;
+  --cat-neutral: #fbf1de;
+  --cat-waste: #f8e6e3;
+
+  /* ---------- paper textures (dotted / grid) ---------- */
+  --texture-dots: radial-gradient(rgba(var(--shadow-rgb), 0.055) 1px, transparent 1.2px);
+  --texture-grid: linear-gradient(rgba(var(--shadow-rgb), 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--shadow-rgb), 0.045) 1px, transparent 1px);
+
+  /* ---------- section accent shortcuts (page wrappers set --section-accent) ---------- */
+  --section-accent: var(--accent);
+}
+
+/* Chunky, friendly display type for headings, big numbers and greetings. */
+h1, h2, h3, .page-title, .page-kicker, .hero-title, .hero-clock, .panel-title,
+.brand-mark, .stat-value, .greeting-big {
+  font-family: var(--font-display);
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+}

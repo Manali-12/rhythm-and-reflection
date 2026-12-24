@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import { HubPage } from '../features/hub/HubPage';
@@ -10,39 +10,80 @@ import { YearPage } from '../features/year/YearPage';
 import { LifetimePage } from '../features/lifetime/LifetimePage';
 import { InsightsPage } from '../features/insights/InsightsPage';
 import { GalleryPage } from '../features/gallery/GalleryPage';
+import { JournalPage } from '../features/journal/JournalPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
-import { THEME_IDS, useHorizonIcons, useSettings } from '../api/settings';
+import { DEFAULT_HORIZON_ICONS, THEME_IDS, useHorizonIcons, useSettings, type HorizonId } from '../api/settings';
+import { Icon, type IconName } from '../components/Icon';
 import { useDriveAutoBackup } from '../hooks/useDriveBackup';
 import { restoreSession, useSession } from '../api/auth';
 import { AuthPage } from './AuthPage';
 
-const NAV = [
+/* -------------------------------------------------------------------------- */
+/* Navigation: the planner's sections (Today / Plans / Health / Library /      */
+/* Journal) — only sections the product actually has data for. Money + Home    */
+/* were deliberately left out rather than faked with sample data.              */
+/* -------------------------------------------------------------------------- */
+
+type NavEntry = {
+  id: HorizonId;
+  text: string;
+  to: string;
+  end?: boolean;
+  icon: IconName;
+  /** CSS custom property for the section accent (nav chip, active pill, badges). */
+  accent: string;
+};
+
+type NavSection = NavEntry & { /** Nested horizon links shown under a section label. */ children?: NavEntry[] };
+
+const SECTIONS: NavSection[] = [
+  { id: 'home', text: 'Today', to: '/', end: true, icon: 'sun', accent: 'var(--acc-today)' },
   {
-    label: 'Home',
-    items: [{ id: 'home' as const, to: '/', end: true, text: 'Rhythm Hub' }],
-  },
-  {
-    label: 'Horizons',
-    items: [
-      { id: 'day' as const, to: '/day/today', text: 'Day' },
-      { id: 'week' as const, to: '/week/current', text: 'Week' },
-      { id: 'month' as const, to: '/month/current', text: 'Month' },
-      { id: 'year' as const, to: '/year/current', text: 'Year' },
-      { id: 'lifetime' as const, to: '/lifetime', text: 'Lifetime' },
+    id: 'day',
+    text: 'Plans',
+    to: '/day/today',
+    icon: 'mountain',
+    accent: 'var(--acc-plans)',
+    children: [
+      { id: 'day', text: 'Day', to: '/day/today', icon: 'clock', accent: 'var(--acc-plans)' },
+      { id: 'week', text: 'Week', to: '/week/current', icon: 'calendar', accent: 'var(--acc-plans)' },
+      { id: 'month', text: 'Month', to: '/month/current', icon: 'grid', accent: 'var(--acc-plans)' },
+      { id: 'year', text: 'Year', to: '/year/current', icon: 'compass', accent: 'var(--acc-plans)' },
+      { id: 'lifetime', text: 'Lifetime', to: '/lifetime', icon: 'mountain', accent: 'var(--acc-plans)' },
     ],
   },
-  {
-    label: 'Progress',
-    items: [
-      { id: 'insights' as const, to: '/insights', text: 'Insights' },
-      { id: 'gallery' as const, to: '/gallery', text: 'Gallery' },
-    ],
-  },
+  { id: 'insights', text: 'Health', to: '/insights', icon: 'heart', accent: 'var(--acc-health)' },
+  { id: 'gallery', text: 'Library', to: '/gallery', icon: 'image', accent: 'var(--acc-library)' },
+  { id: 'journal', text: 'Journal', to: '/journal', icon: 'journal', accent: 'var(--acc-journal)' },
 ];
+
+/** Mobile bottom bar: four primary sections + "More" (opens the full drawer). */
+const BOTTOM_NAV: NavSection['id'][] = ['home', 'day', 'insights', 'journal'];
+
+/**
+ * A nav glyph: the user's customised emoji still wins (settings → icons);
+ * otherwise the v2 default is the stroke icon in a soft tinted chip.
+ */
+function NavGlyph({ id, icon, icons, size = 17 }: { id: HorizonId; icon: IconName; icons: Record<HorizonId, string>; size?: number }) {
+  const custom = icons[id] && icons[id] !== DEFAULT_HORIZON_ICONS[id];
+  if (custom) {
+    return (
+      <span className="nav-emoji" aria-hidden="true">
+        {icons[id]}
+      </span>
+    );
+  }
+  return (
+    <span className="nav-chip" aria-hidden="true">
+      <Icon name={icon} size={size} />
+    </span>
+  );
+}
 
 function Layout() {
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('rr-sidebar') === 'collapsed');  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('rr-sidebar') === 'collapsed');
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [hoverOpen, setHoverOpen] = useState(false);
   const icons = useHorizonIcons();
   const { data: settings } = useSettings();
@@ -68,14 +109,11 @@ function Layout() {
     setDrawerOpen(false);
   }, [location.pathname]);
 
+  const isCurrent = (entry: NavEntry) =>
+    entry.end ? location.pathname === entry.to : location.pathname.startsWith(entry.to);
+
   return (
     <div className={`app-shell ${collapsed ? 'collapsed' : ''}`}>
-      {!drawerOpen && (
-        <button className="mobile-menu-btn" aria-label="Open menu" onClick={() => setDrawerOpen(true)}>
-          ☰
-        </button>
-      )}
-
       <AnimatePresence>
         {drawerOpen && (
           <motion.div
@@ -96,9 +134,11 @@ function Layout() {
         onMouseLeave={() => setHoverOpen(false)}
       >
         <div className="brand">
-          <span className="brand-emoji">🌿</span>
+          <span className="brand-emoji brand-emoji-icon">
+            <Icon name="sparkles" size={20} strokeWidth={2} />
+          </span>
           <div className="brand-text">
-            <div className="brand-mark">Rhythm & Reflection</div>
+            <div className="brand-mark">Rhythm &amp; Reflection</div>
             <div className="brand-sub">Plan. Reflect. Repeat.</div>
           </div>
           <button
@@ -107,26 +147,39 @@ function Layout() {
             title={collapsed ? 'Expand' : 'Collapse'}
             onClick={() => setCollapsed((v) => !v)}
           >
-            {collapsed ? '»' : '«'}
+            <Icon name={collapsed ? 'chevron-right' : 'chevron-left'} size={14} strokeWidth={2} />
           </button>
         </div>
 
-        <nav className="nav-groups">
-          {NAV.map((group) => (
-            <div className="nav-group" key={group.label}>
-              <div className="nav-label">{group.label}</div>
-              {group.items.map((item) => (
+        <nav className="nav-groups" aria-label="Sections">
+          {SECTIONS.map((section) => (
+            <div className="nav-group" key={section.id} style={{ '--nav-accent': section.accent } as React.CSSProperties}>
+              {section.children ? (
+                <>
+                  <div className="nav-label">{section.text}</div>
+                  {section.children.map((child) => (
+                    <NavLink
+                      key={child.to}
+                      to={child.to}
+                      title={child.text}
+                      className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                    >
+                      <NavGlyph id={child.id} icon={child.icon} icons={icons} />
+                      <span className="nav-text">{child.text}</span>
+                    </NavLink>
+                  ))}
+                </>
+              ) : (
                 <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={'end' in item ? item.end : undefined}
-                  title={item.text}
-                  className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                  to={section.to}
+                  end={section.end}
+                  title={section.text}
+                  className={({ isActive }) => `nav-link nav-link-section ${isActive ? 'active' : ''}`}
                 >
-                  <span className="nav-emoji">{icons[item.id]}</span>
-                  <span className="nav-text">{item.text}</span>
+                  <NavGlyph id={section.id} icon={section.icon} icons={icons} />
+                  <span className="nav-text">{section.text}</span>
                 </NavLink>
-              ))}
+              )}
             </div>
           ))}
         </nav>
@@ -137,7 +190,7 @@ function Layout() {
             title="Backup & Settings"
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
           >
-            <span className="nav-emoji">{icons.settings}</span>
+            <NavGlyph id="settings" icon="settings" icons={icons} />
             <span className="nav-text">Backup &amp; Settings</span>
           </NavLink>
         </nav>
@@ -156,6 +209,43 @@ function Layout() {
           </motion.div>
         </AnimatePresence>
       </main>
+
+      {/* Mobile: bottom bar for the four primary sections + More (full drawer). */}
+      <nav className="bottom-nav" aria-label="Primary">
+        {BOTTOM_NAV.map((id) => {
+          const section = SECTIONS.find((s) => s.id === id);
+          if (!section) return null;
+          const active = isCurrent(section) || (section.children?.some(isCurrent) ?? false);
+          return (
+            <NavLink
+              key={id}
+              to={section.to}
+              end={section.end}
+              className={`bottom-link ${active ? 'active' : ''}`}
+              style={{ '--nav-accent': section.accent } as React.CSSProperties}
+              aria-current={active ? 'page' : undefined}
+            >
+              <span className="bottom-glyph">
+                <NavGlyph id={section.id} icon={section.icon} icons={icons} size={19} />
+              </span>
+              <span className="bottom-label">{section.text}</span>
+            </NavLink>
+          );
+        })}
+        <button
+          type="button"
+          className={`bottom-link ${drawerOpen ? 'active' : ''}`}
+          onClick={() => setDrawerOpen(true)}
+          aria-expanded={drawerOpen}
+        >
+          <span className="bottom-glyph">
+            <span className="nav-chip">
+              <Icon name="more" size={19} />
+            </span>
+          </span>
+          <span className="bottom-label">More</span>
+        </button>
+      </nav>
     </div>
   );
 }
@@ -192,6 +282,11 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<HubPage />} />
+        {/* bare horizon paths redirect to their current period */}
+        <Route path="/day" element={<Navigate to="/day/today" replace />} />
+        <Route path="/week" element={<Navigate to="/week/current" replace />} />
+        <Route path="/month" element={<Navigate to="/month/current" replace />} />
+        <Route path="/year" element={<Navigate to="/year/current" replace />} />
         <Route path="/day/:date" element={<DayPage />} />
         <Route path="/week/:start" element={<WeekPage />} />
         <Route path="/month/:month" element={<MonthPage />} />
@@ -199,6 +294,7 @@ export function App() {
         <Route path="/lifetime" element={<LifetimePage />} />
         <Route path="/insights" element={<InsightsPage />} />
         <Route path="/gallery" element={<GalleryPage />} />
+        <Route path="/journal" element={<JournalPage />} />
         <Route path="/settings/backup" element={<SettingsPage />} />
       </Route>
     </Routes>

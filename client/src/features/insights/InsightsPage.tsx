@@ -5,6 +5,7 @@ import { SectionTabs } from '../../components/SectionTabs';
 import { useHabitHistory, useAllMilestones, useMoodEntries, type HabitRow } from '../../api/insights';
 import { MOODS, moodColor, moodOf } from '../../lib/moods';
 import { HabitFormModal } from '../habits/HabitForm';
+import { Icon } from '../../components/Icon';
 
 /* ------------------------------------------------------------------ date utils */
 
@@ -41,7 +42,7 @@ export function InsightsPage() {
       <div className="content">
         <div className="page-header">
           <div>
-            <div className="page-kicker">📊 Progress</div>
+            <div className="page-kicker page-kicker-health"><Icon name="heart" size={13} strokeWidth={2.2} /> Health</div>
             <h1 className="page-title">Insights</h1>
             <p className="page-subtitle">
               Your rhythm over time — habit streaks, milestone movement, and the colours of your days.
@@ -52,9 +53,9 @@ export function InsightsPage() {
         <SectionTabs
           ariaLabel="Insight views"
           tabs={[
-            { id: 'habits', icon: '📈', label: 'Habits' },
-            { id: 'milestones', icon: '🏔️', label: 'Milestones' },
-            { id: 'moods', icon: '🎨', label: 'Moods' },
+            { id: 'habits', icon: <Icon name="flame" size={14} strokeWidth={2.2} />, label: 'Habits' },
+            { id: 'milestones', icon: <Icon name="mountain" size={14} strokeWidth={2.2} />, label: 'Milestones' },
+            { id: 'moods', icon: <Icon name="sparkles" size={14} strokeWidth={2.2} />, label: 'Moods' },
           ]}
           active={tab}
           onChange={setTab}
@@ -220,7 +221,7 @@ function HabitsInsight() {
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title"><span className="emoji">🗓️</span> Year of rhythm</h2>
+            <h2 className="panel-title"><span className="emoji"><Icon name="calendar" size={15} strokeWidth={2.2} /></span> Year of rhythm</h2>
             <p className="panel-sub">Each square is a day — shade = share of scheduled habits done.</p>
           </div>
           <div className="habit-chips" role="group" aria-label="Choose habit">
@@ -259,7 +260,7 @@ function HabitsInsight() {
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title"><span className="emoji">📈</span> 12-month trend</h2>
+            <h2 className="panel-title"><span className="emoji"><Icon name="chart-line" size={15} strokeWidth={2.2} /></span> 12-month trend</h2>
             <p className="panel-sub">Monthly completion of scheduled habits.</p>
           </div>
         </div>
@@ -269,7 +270,7 @@ function HabitsInsight() {
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title"><span className="emoji">🔥</span> Streaks</h2>
+            <h2 className="panel-title"><span className="emoji"><Icon name="flame" size={15} strokeWidth={2.2} /></span> Streaks</h2>
             <p className="panel-sub">Current run vs your best in the last year.</p>
           </div>
         </div>
@@ -513,7 +514,7 @@ function MilestonesInsight() {
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title"><span className="emoji">🎯</span> Status mix</h2>
+            <h2 className="panel-title"><span className="emoji"><Icon name="target" size={15} strokeWidth={2.2} /></span> Status mix</h2>
             <p className="panel-sub">Where your milestones stand today.</p>
           </div>
         </div>
@@ -538,7 +539,7 @@ function MilestonesInsight() {
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title"><span className="emoji">📈</span> Created vs completed</h2>
+            <h2 className="panel-title"><span className="emoji"><Icon name="chart-line" size={15} strokeWidth={2.2} /></span> Created vs completed</h2>
             <p className="panel-sub">Cumulative movement over time (completion dated by last update).</p>
           </div>
         </div>
@@ -548,7 +549,7 @@ function MilestonesInsight() {
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title"><span className="emoji">🧭</span> By horizon</h2>
+            <h2 className="panel-title"><span className="emoji"><Icon name="compass" size={15} strokeWidth={2.2} /></span> By horizon</h2>
             <p className="panel-sub">How far each part of life has moved.</p>
           </div>
         </div>
@@ -576,7 +577,7 @@ function MilestonesInsight() {
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title"><span className="emoji">🤝</span> Recent movement</h2>
+            <h2 className="panel-title"><span className="emoji"><Icon name="refresh" size={15} strokeWidth={2.2} /></span> Recent movement</h2>
             <p className="panel-sub">The milestones you touched most recently.</p>
           </div>
         </div>
@@ -780,7 +781,7 @@ function MoodsInsight() {
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title"><span className="emoji">🌊</span> Mood river</h2>
+            <h2 className="panel-title"><span className="emoji"><Icon name="droplet" size={15} strokeWidth={2.2} /></span> Mood river</h2>
             <p className="panel-sub">The last 90 days as one gradient — hover any day for its story.</p>
           </div>
         </div>
@@ -811,7 +812,7 @@ function MoodsInsight() {
         <section className="panel">
           <div className="panel-header">
             <div>
-              <h2 className="panel-title"><span className="emoji">📅</span> Mood calendar</h2>
+              <h2 className="panel-title"><span className="emoji"><Icon name="calendar" size={15} strokeWidth={2.2} /></span> Mood calendar</h2>
               <p className="panel-sub">Click a day to open it.</p>
             </div>
             <div className="month-nav">
@@ -858,7 +859,7 @@ function MoodsInsight() {
         <section className="panel">
           <div className="panel-header">
             <div>
-              <h2 className="panel-title"><span className="emoji">🎯</span> Shade distribution</h2>
+              <h2 className="panel-title"><span className="emoji"><Icon name="target" size={15} strokeWidth={2.2} /></span> Shade distribution</h2>
               <p className="panel-sub">How often each mood visited.</p>
             </div>
           </div>
@@ -880,7 +881,7 @@ function MoodsInsight() {
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title"><span className="emoji">🧩</span> Mood by weekday</h2>
+            <h2 className="panel-title"><span className="emoji"><Icon name="grid" size={15} strokeWidth={2.2} /></span> Mood by weekday</h2>
             <p className="panel-sub">Do Mondays look different from Sundays?</p>
           </div>
         </div>
